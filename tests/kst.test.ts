@@ -6,6 +6,7 @@ import {
   formatKst,
   isYmd,
   seasonOfKst,
+  startOfDayKst,
   toKstYmd,
   todayKst,
   weekdayKst,
@@ -49,6 +50,13 @@ describe("§3 endOfDayKst", () => {
   it("§3 형식이 틀리거나 없는 날짜는 거절", () => {
     expect(() => endOfDayKst("2026-2-1")).toThrow();
     expect(() => endOfDayKst("2026-02-31")).toThrow();
+  });
+});
+
+describe("§3 startOfDayKst", () => {
+  it("§3 그날 00:00:00 KST = 전날 UTC 15:00:00", () => {
+    expect(startOfDayKst("2026-12-04")).toBe("2026-12-03T15:00:00.000Z");
+    expect(startOfDayKst("2027-01-01")).toBe("2026-12-31T15:00:00.000Z");
   });
 });
 

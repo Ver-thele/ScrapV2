@@ -1,9 +1,47 @@
+import { randomUUID } from "node:crypto";
 import type { Device } from "@/domain/device";
-import { LAST_SEEN_INTERVAL_MS, type Repo } from "./types";
+import type { Product } from "@/domain/product";
+import {
+  DuplicateUrlError,
+  IMAGE_NAME_RE,
+  imageRouteFor,
+  isOwnImagePath,
+  LAST_SEEN_INTERVAL_MS,
+  type NewProduct,
+  type Repo,
+} from "./types";
+
+/** 메모리 행: 도메인 Product + 기기·Storage 경로(밖으로 내보내지 않는다). */
+type Row = { deviceId: string; imagePath: string | null; product: Product };
 
 /** STORE=memory: Supabase 없이 개발·테스트할 때 쓰는 구현. 프로세스가 끝나면 사라진다. */
 export function createMemoryRepo(): Repo {
   const devices = new Map<string, Device>();
+  const products = new Map<string, Row>();
+  const images = new Map<string, Uint8Array>(); // key = Storage 경로
+  const log: { deviceId: string; at: number; ok: boolean }[] = [];
+
+  const own = (deviceId: string, id: string): Row | null => {
+    const row = products.get(id);
+    return row && row.deviceId === deviceId ? row : null;
+  };
+  const out = (row: Row): Product => structuredClone(row.product);
+
+  function toProduct(input: NewProduct, iso: string): Product {
+    const { imagePath, ...rest } = input;
+    return {
+      ...structuredClone(rest),
+      id: randomUUID(),
+      imageUrl: imagePath ? imageRouteFor(imagePath) : rest.imageUrl,
+      status: "saved",
+      mustBuy: false,
+      mustBuyNote: null,
+      mustBuyAt: null,
+      deletedAt: null,
+      createdAt: iso,
+      updatedAt: iso,
+    };
+  }
 
   return {
     devices: {
@@ -24,6 +62,88 @@ export function createMemoryRepo(): Repo {
       async get(deviceId) {
         const row = devices.get(deviceId);
         return row ? { ...row } : null;
+      },
+    },
+
+    products: {
+      async list(deviceId) {
+        return [...products.values()]
+          .filter((r) => r.deviceId === deviceId && r.product.deletedAt === null)
+          .sort((a, b) => b.product.createdAt.localeCompare(a.product.createdAt))
+          .map(out);
+      },
+      async get(deviceId, id) {
+        const row = own(deviceId, id);
+        return row ? out(row) : null;
+      },
+      async findByUrl(deviceId, url) {
+        for (const row of products.values()) {
+          if (row.deviceId === deviceId && row.product.url === url) return out(row);
+        }
+        return null;
+      },
+      async insert(deviceId, input, now = new Date()) {
+        if (input.url !== null) {
+          for (const row of products.values()) {
+            if (row.deviceId === deviceId && row.product.url === input.url) throw new DuplicateUrlError();
+          }
+        }
+        const product = toProduct(input, now.toISOString());
+        const row: Row = { deviceId, imagePath: input.imagePath, product };
+        products.set(product.id, row);
+        return out(row);
+      },
+      async update(deviceId, id, patch, now = new Date()) {
+        const row = own(deviceId, id);
+        if (!row) return null;
+        if (patch.status !== undefined) row.product.status = patch.status;
+        if (patch.discount !== undefined) row.product.discount = structuredClone(patch.discount);
+        row.product.updatedAt = now.toISOString();
+        return out(row);
+      },
+      async softDelete(deviceId, id, now = new Date()) {
+        const row = own(deviceId, id);
+        if (!row || row.product.deletedAt !== null) return null;
+        row.product.deletedAt = now.toISOString();
+        row.product.updatedAt = now.toISOString();
+        return out(row);
+      },
+      async restore(deviceId, id, now = new Date()) {
+        const row = own(deviceId, id);
+        if (!row || row.product.deletedAt === null) return null;
+        row.product.deletedAt = null;
+        row.product.updatedAt = now.toISOString();
+        return out(row);
+      },
+    },
+
+    images: {
+      async save(deviceId, webp) {
+        const path = `${deviceId}/${randomUUID()}.webp`;
+        images.set(path, new Uint8Array(webp));
+        return path;
+      },
+      async read(deviceId, name) {
+        if (!IMAGE_NAME_RE.test(name)) return null;
+        const data = images.get(`${deviceId}/${name}`);
+        return data ? new Uint8Array(data) : null;
+      },
+      async remove(deviceId, path) {
+        if (isOwnImagePath(deviceId, path)) images.delete(path);
+      },
+    },
+
+    analysis: {
+      async record(deviceId, ok, at = new Date()) {
+        log.push({ deviceId, ok, at: at.getTime() });
+      },
+      async countSince(deviceId, sinceIso) {
+        const since = Date.parse(sinceIso);
+        return log.filter((l) => l.deviceId === deviceId && l.at >= since).length;
+      },
+      async countGlobalSince(_deviceId, sinceIso) {
+        const since = Date.parse(sinceIso);
+        return log.filter((l) => l.at >= since).length;
       },
     },
   };

@@ -1,9 +1,58 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { createClient, type PostgrestError } from "@supabase/supabase-js";
 import type { Device } from "@/domain/device";
-import { LAST_SEEN_INTERVAL_MS, RepoError, type Repo } from "./types";
+import { ProductSchema, type Product } from "@/domain/product";
+import {
+  DuplicateUrlError,
+  IMAGE_NAME_RE,
+  imageRouteFor,
+  isOwnImagePath,
+  LAST_SEEN_INTERVAL_MS,
+  RepoError,
+  UUID_RE,
+  type NewProduct,
+  type Repo,
+} from "./types";
 
 type DeviceRow = { id: string; created_at: string; last_seen_at: string };
+
+type ProductRow = {
+  id: string;
+  device_id: string;
+  source: string;
+  url: string | null;
+  name: string;
+  brand: string | null;
+  image_url: string | null;
+  image_path: string | null;
+  price: number;
+  original_price: number | null;
+  category_main: string;
+  category_sub: string;
+  season: string[];
+  color: string | null;
+  formality: string | null;
+  style_tags: string[];
+  is_on_sale: boolean;
+  sale_price: number | null;
+  discount_ends_at: string | null;
+  discount_fetched_at: string;
+  status: string;
+  must_buy: boolean;
+  must_buy_note: string | null;
+  must_buy_at: string | null;
+  deleted_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+const PRODUCT_COLUMNS =
+  "id, device_id, source, url, name, brand, image_url, image_path, price, original_price, category_main, category_sub, season, color, formality, style_tags, is_on_sale, sale_price, discount_ends_at, discount_fetched_at, status, must_buy, must_buy_note, must_buy_at, deleted_at, created_at, updated_at";
+
+const BUCKET = "thumbnails";
+
+const iso = (v: string | null) => (v === null ? null : new Date(v).toISOString());
 
 function toDevice(row: DeviceRow): Device {
   return {
@@ -13,13 +62,71 @@ function toDevice(row: DeviceRow): Device {
   };
 }
 
+/** DB 행 → 도메인. Storage 경로(기기 코드 포함)는 화면용 주소로 바꾸고 내보내지 않는다. */
+function toProduct(row: ProductRow): Product {
+  return ProductSchema.parse({
+    id: row.id,
+    source: row.source,
+    url: row.url,
+    name: row.name,
+    brand: row.brand,
+    imageUrl: row.image_path ? imageRouteFor(row.image_path) : row.image_url,
+    price: row.price,
+    originalPrice: row.original_price,
+    currency: "KRW",
+    category: { main: row.category_main, sub: row.category_sub },
+    attributes: { season: row.season, color: row.color, formality: row.formality, style_tags: row.style_tags },
+    discount: {
+      isOnSale: row.is_on_sale,
+      salePrice: row.sale_price,
+      endsAt: iso(row.discount_ends_at),
+      fetchedAt: iso(row.discount_fetched_at),
+    },
+    status: row.status,
+    mustBuy: row.must_buy,
+    mustBuyNote: row.must_buy_note,
+    mustBuyAt: iso(row.must_buy_at),
+    deletedAt: iso(row.deleted_at),
+    createdAt: iso(row.created_at),
+    updatedAt: iso(row.updated_at),
+  });
+}
+
+function toInsertRow(deviceId: string, p: NewProduct, now: string) {
+  return {
+    device_id: deviceId,
+    source: p.source,
+    url: p.url,
+    name: p.name,
+    brand: p.brand,
+    image_url: p.imagePath ? null : p.imageUrl,
+    image_path: p.imagePath,
+    price: p.price,
+    original_price: p.originalPrice,
+    category_main: p.category.main,
+    category_sub: p.category.sub,
+    season: p.attributes.season,
+    color: p.attributes.color,
+    formality: p.attributes.formality,
+    style_tags: p.attributes.style_tags,
+    is_on_sale: p.discount.isOnSale,
+    sale_price: p.discount.salePrice,
+    discount_ends_at: p.discount.endsAt,
+    discount_fetched_at: p.discount.fetchedAt,
+    created_at: now,
+    updated_at: now,
+  };
+}
+
+/** 메시지 안의 UUID(기기 코드 등)를 가린다. */
+const maskUuid = (s: string) => s.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>");
+
 /**
  * 코드와 메시지만 남긴다. 행 값이 담길 수 있는 details·hint는 남기지 않는다.
  * 메시지에 혹시 UUID(기기 코드 등)가 섞이면 가린다.
  */
-function fail(op: string, error: PostgrestError): never {
-  const message = (error.message ?? "").replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>");
-  console.error(`[repo] ${op} 실패 (code=${error.code}) ${message}`);
+function fail(op: string, error: Pick<PostgrestError, "code" | "message">): never {
+  console.error(`[repo] ${op} 실패 (code=${error.code ?? "-"}) ${maskUuid(error.message ?? "")}`);
   throw new RepoError();
 }
 
@@ -28,9 +135,26 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
   const db = createClient(opts.url, opts.serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
+  const bucket = () => db.storage.from(BUCKET);
 
   // 같은 인스턴스 안에서는 하루 한 번만 DB에 들른다.
   const touchedAt = new Map<string, number>();
+
+  /** 이 기기의 행 하나를 고친다. 없으면 null. */
+  async function patchOne(
+    op: string,
+    deviceId: string,
+    id: string,
+    values: Record<string, unknown>,
+    extra?: (q: ReturnType<ReturnType<typeof db.from>["update"]>) => typeof q,
+  ): Promise<Product | null> {
+    if (!UUID_RE.test(id)) return null;
+    let q = db.from("products").update(values).eq("device_id", deviceId).eq("id", id);
+    if (extra) q = extra(q);
+    const { data, error } = await q.select(PRODUCT_COLUMNS).maybeSingle<ProductRow>();
+    if (error) fail(op, error);
+    return data ? toProduct(data) : null;
+  }
 
   return {
     devices: {
@@ -38,16 +162,16 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
         const last = touchedAt.get(deviceId);
         if (last !== undefined && now.getTime() - last < LAST_SEEN_INTERVAL_MS) return;
 
-        const iso = now.toISOString();
+        const nowIso = now.toISOString();
         const inserted = await db
           .from("devices")
-          .upsert({ id: deviceId, created_at: iso, last_seen_at: iso }, { onConflict: "id", ignoreDuplicates: true });
+          .upsert({ id: deviceId, created_at: nowIso, last_seen_at: nowIso }, { onConflict: "id", ignoreDuplicates: true });
         if (inserted.error) fail("devices.ensure.insert", inserted.error);
 
         const cutoff = new Date(now.getTime() - LAST_SEEN_INTERVAL_MS).toISOString();
         const touched = await db
           .from("devices")
-          .update({ last_seen_at: iso })
+          .update({ last_seen_at: nowIso })
           .eq("id", deviceId)
           .lte("last_seen_at", cutoff);
         if (touched.error) fail("devices.ensure.touch", touched.error);
@@ -70,6 +194,115 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
           .maybeSingle<DeviceRow>();
         if (error) fail("devices.get", error);
         return data ? toDevice(data) : null;
+      },
+    },
+
+    products: {
+      async list(deviceId) {
+        const { data, error } = await db
+          .from("products")
+          .select(PRODUCT_COLUMNS)
+          .eq("device_id", deviceId)
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false })
+          .returns<ProductRow[]>();
+        if (error) fail("products.list", error);
+        return (data ?? []).map(toProduct);
+      },
+      async get(deviceId, id) {
+        if (!UUID_RE.test(id)) return null;
+        const { data, error } = await db
+          .from("products")
+          .select(PRODUCT_COLUMNS)
+          .eq("device_id", deviceId)
+          .eq("id", id)
+          .maybeSingle<ProductRow>();
+        if (error) fail("products.get", error);
+        return data ? toProduct(data) : null;
+      },
+      async findByUrl(deviceId, url) {
+        const { data, error } = await db
+          .from("products")
+          .select(PRODUCT_COLUMNS)
+          .eq("device_id", deviceId)
+          .eq("url", url)
+          .maybeSingle<ProductRow>();
+        if (error) fail("products.findByUrl", error);
+        return data ? toProduct(data) : null;
+      },
+      async insert(deviceId, input, now = new Date()) {
+        const { data, error } = await db
+          .from("products")
+          .insert(toInsertRow(deviceId, input, now.toISOString()))
+          .select(PRODUCT_COLUMNS)
+          .single<ProductRow>();
+        if (error?.code === "23505") throw new DuplicateUrlError();
+        if (error) fail("products.insert", error);
+        return toProduct(data!);
+      },
+      async update(deviceId, id, patch) {
+        const values: Record<string, unknown> = {};
+        if (patch.status !== undefined) values.status = patch.status;
+        if (patch.discount !== undefined) {
+          values.is_on_sale = patch.discount.isOnSale;
+          values.sale_price = patch.discount.salePrice;
+          values.discount_ends_at = patch.discount.endsAt;
+          values.discount_fetched_at = patch.discount.fetchedAt;
+        }
+        if (Object.keys(values).length === 0) return this.get(deviceId, id);
+        return patchOne("products.update", deviceId, id, values);
+      },
+      async softDelete(deviceId, id, now = new Date()) {
+        return patchOne("products.softDelete", deviceId, id, { deleted_at: now.toISOString() }, (q) =>
+          q.is("deleted_at", null),
+        );
+      },
+      async restore(deviceId, id) {
+        return patchOne("products.restore", deviceId, id, { deleted_at: null }, (q) => q.not("deleted_at", "is", null));
+      },
+    },
+
+    images: {
+      async save(deviceId, webp) {
+        const path = `${deviceId}/${randomUUID()}.webp`;
+        const { error } = await bucket().upload(path, webp, { contentType: "image/webp", upsert: false });
+        if (error) fail("images.save", { code: "storage", message: error.message });
+        return path;
+      },
+      async read(deviceId, name) {
+        if (!IMAGE_NAME_RE.test(name)) return null;
+        const { data, error } = await bucket().download(`${deviceId}/${name}`);
+        if (error || !data) return null; // 없는 파일 = 없음
+        return new Uint8Array(await data.arrayBuffer());
+      },
+      async remove(deviceId, path) {
+        if (!isOwnImagePath(deviceId, path)) return;
+        const { error } = await bucket().remove([path]);
+        if (error) console.error(`[repo] images.remove 실패 ${maskUuid(error.message)}`);
+      },
+    },
+
+    analysis: {
+      async record(deviceId, ok, at = new Date()) {
+        const { error } = await db.from("analysis_log").insert({ device_id: deviceId, ok, at: at.toISOString() });
+        if (error) fail("analysis.record", error);
+      },
+      async countSince(deviceId, sinceIso) {
+        const { count, error } = await db
+          .from("analysis_log")
+          .select("id", { count: "exact", head: true })
+          .eq("device_id", deviceId)
+          .gte("at", sinceIso);
+        if (error) fail("analysis.countSince", error);
+        return count ?? 0;
+      },
+      async countGlobalSince(_deviceId, sinceIso) {
+        const { count, error } = await db
+          .from("analysis_log")
+          .select("id", { count: "exact", head: true })
+          .gte("at", sinceIso);
+        if (error) fail("analysis.countGlobalSince", error);
+        return count ?? 0;
       },
     },
   };

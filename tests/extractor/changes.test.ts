@@ -1,0 +1,96 @@
+// SPEC §6 "바꾸는 점" — 이식한 분석기 위에 더한 동작.
+import { describe, expect, it } from "vitest";
+import type { LlmProduct, ProductLlm } from "@/server/extractor/llm";
+import { createClaudeLlm, LLM_MAX_RETRIES, LLM_TIMEOUT_MS, WEB_FETCH_MAX_TURNS } from "@/server/extractor/llm";
+import { createMockExtractor } from "@/server/extractor/mockExtractor";
+import { createRealExtractor } from "@/server/extractor/realExtractor";
+
+const NOW = new Date("2026-11-30T03:00:00.000Z");
+
+const llmResult = (over: Partial<LlmProduct> = {}): LlmProduct => ({
+  isProductPage: true,
+  name: "울 코트",
+  brand: "브랜드",
+  price: 199000,
+  originalPrice: null,
+  discountEndsOn: null,
+  imageUrl: null,
+  mainCategory: "아우터",
+  subCategory: "코트",
+  seasons: [],
+  color: null,
+  formality: null,
+  styleTags: [],
+  ...over,
+});
+const llm: ProductLlm = { extract: async () => llmResult() };
+const page = async (url: string) => ({ finalUrl: url, html: "<title>울 코트</title>" + "본문 ".repeat(200) });
+
+describe("§6 W컨셉", () => {
+  it.each([
+    "https://www.wconcept.co.kr/Product/301234567",
+    "https://m.wconcept.co.kr/Product/301234567",
+    "https://wconcept.co.kr/Product/1",
+  ])("§6 %s → source=wconcept (실제 분석기)", async (url) => {
+    const ex = createRealExtractor({ llm, fetchPage: page, now: () => NOW });
+    expect((await ex.extractFromLink(url)).source).toBe("wconcept");
+  });
+
+  it("§6 wconcept 도메인은 mock 분석기에서도 source=wconcept", async () => {
+    const ex = createMockExtractor(() => NOW);
+    expect((await ex.extractFromLink("https://www.wconcept.co.kr/Product/1")).source).toBe("wconcept");
+  });
+
+  it("§6 비슷한 다른 도메인은 wconcept가 아니다", async () => {
+    const ex = createRealExtractor({ llm, fetchPage: page, now: () => NOW });
+    expect((await ex.extractFromLink("https://notwconcept.co.kr.example.com/p/1")).source).toBe("other");
+  });
+});
+
+describe("§6 모델 호출 한도", () => {
+  it("§6 모델 호출 타임아웃 60초, 최악 시간이 maxDuration 300초 안", () => {
+    expect(LLM_TIMEOUT_MS).toBe(60_000);
+    expect(WEB_FETCH_MAX_TURNS).toBe(3);
+    // 한 번 호출은 재시도 1회, web_fetch 턴은 재시도 없음
+    expect(LLM_TIMEOUT_MS * (1 + LLM_MAX_RETRIES)).toBeLessThanOrEqual(300_000);
+    expect(LLM_TIMEOUT_MS * WEB_FETCH_MAX_TURNS + 17_000).toBeLessThan(300_000);
+  });
+
+  it("§6 web_fetch 이어 받기(pause_turn)는 최대 3턴, 넘으면 안내 문장", async () => {
+    let calls = 0;
+    const fakeClient = {
+      beta: {
+        messages: {
+          create: async () => {
+            calls += 1;
+            return { stop_reason: "pause_turn", content: [] };
+          },
+        },
+      },
+    };
+    const claude = createClaudeLlm("k", { client: fakeClient as never });
+    await expect(claude.extractFromUrl!({ url: "https://www.musinsa.com/products/1", today: "2026-11-30" })).rejects.toThrow(
+      "시간이 너무 오래",
+    );
+    expect(calls).toBe(3);
+  });
+
+  it("§6 3턴 안에 끝나면 결과를 돌려준다", async () => {
+    let calls = 0;
+    const fakeClient = {
+      beta: {
+        messages: {
+          create: async () => {
+            calls += 1;
+            if (calls < 3) return { stop_reason: "pause_turn", content: [] };
+            return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ ...llmResult(), imageBox: null }) }] };
+          },
+        },
+      },
+    };
+    const claude = createClaudeLlm("k", { client: fakeClient as never });
+    const r = await claude.extractFromUrl!({ url: "https://www.musinsa.com/products/1", today: "2026-11-30" });
+    expect(r.name).toBe("울 코트");
+    expect(calls).toBe(3);
+  });
+});

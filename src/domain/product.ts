@@ -42,3 +42,112 @@ export type ProductSource = z.infer<typeof SourceSchema>;
 export type Season = z.infer<typeof SeasonSchema>;
 export type Formality = z.infer<typeof FormalitySchema>;
 export type ProductStatus = z.infer<typeof StatusSchema>;
+
+// ─────────────────────────────────────────────────────────────
+// Product (S1). 모양은 이전 contracts/product.ts(category·attributes·discount 중첩)를 따른다.
+// DB 행 ↔ 도메인 변환은 repo 안에서만 한다.
+// ─────────────────────────────────────────────────────────────
+
+/** 일정 매칭(SCH)에 쓰는 속성. 모르면 비워 둔다. */
+export const AttributesSchema = z.object({
+  season: z.array(SeasonSchema).default([]),
+  color: z.string().nullable().default(null),
+  formality: FormalitySchema.nullable().default(null),
+  style_tags: z.array(z.string()).default([]),
+});
+export type Attributes = z.infer<typeof AttributesSchema>;
+
+/** endsAt이 null이면 종료일 미정 또는 상시 가격. */
+export const DiscountSchema = z.object({
+  isOnSale: z.boolean(),
+  salePrice: z.number().nonnegative().nullable(),
+  endsAt: z.iso.datetime({ offset: true }).nullable(),
+  fetchedAt: z.iso.datetime({ offset: true }),
+});
+export type Discount = z.infer<typeof DiscountSchema>;
+
+export const ProductSchema = z.object({
+  id: z.string().min(1),
+  source: SourceSchema,
+  url: z.url().nullable(), // 스크린샷이면 null
+  name: z.string().min(1),
+  brand: z.string().nullable(),
+  /**
+   * 화면에서 쓰는 사진 주소: 링크 상품은 외부 주소, 스크린샷은 /api/images/<uuid>.webp.
+   * Storage 경로(<device_id>/…)는 기기 코드가 들어 있어 도메인 밖(repo)에만 둔다.
+   */
+  imageUrl: z.string().nullable(),
+  price: z.number().int().nonnegative(),
+  originalPrice: z.number().int().nonnegative().nullable(),
+  currency: z.literal("KRW"),
+  category: CategorySchema,
+  attributes: AttributesSchema,
+  discount: DiscountSchema,
+  status: StatusSchema,
+  mustBuy: z.boolean(),
+  mustBuyNote: z.string().max(40).nullable(),
+  mustBuyAt: z.iso.datetime({ offset: true }).nullable(),
+  /** not null이면 휴지통 */
+  deletedAt: z.iso.datetime({ offset: true }).nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+export type Product = z.infer<typeof ProductSchema>;
+
+/**
+ * 분석기가 돌려주는 값. 저장할 때 id·status·mustBuy·타임스탬프가 붙어 Product가 된다.
+ * category가 null이면 규칙 분류기가 name으로 정한다.
+ * imagePath: 스크린샷 썸네일을 저장한 Storage 경로(서버 안에서만 쓰고 화면에는 내보내지 않는다).
+ */
+export const ExtractedProductSchema = ProductSchema.omit({
+  id: true,
+  status: true,
+  mustBuy: true,
+  mustBuyNote: true,
+  mustBuyAt: true,
+  deletedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  category: true,
+}).extend({
+  category: CategorySchema.nullable(),
+  imagePath: z.string().nullable().default(null),
+});
+export type ExtractedProduct = z.infer<typeof ExtractedProductSchema>;
+export type ExtractedProductInput = z.input<typeof ExtractedProductSchema>;
+
+// ─────────────────────────────────────────────────────────────
+// API 형식 (SPEC §9)
+// ─────────────────────────────────────────────────────────────
+
+/** 폴더 = 대분류 또는 mustbuy(S2). */
+export const FolderSchema = z.union([MainCategorySchema, z.literal("mustbuy")]);
+export type Folder = z.infer<typeof FolderSchema>;
+
+export const AddLinkRequestSchema = z.object({ url: z.string().min(1).max(2000) });
+
+export const ProductNoticeSchema = z.enum(["restored", "duplicate"]);
+export type ProductNotice = z.infer<typeof ProductNoticeSchema>;
+
+export const AddProductResponseSchema = z.object({
+  product: ProductSchema,
+  notice: ProductNoticeSchema.optional(),
+});
+export type AddProductResponse = z.infer<typeof AddProductResponseSchema>;
+
+export const ProductListResponseSchema = z.object({ products: z.array(ProductSchema) });
+export type ProductListResponse = z.infer<typeof ProductListResponseSchema>;
+
+export const ProductResponseSchema = z.object({ product: ProductSchema });
+export type ProductResponse = z.infer<typeof ProductResponseSchema>;
+
+/** PATCH /api/products/:id. mustBuy는 S2(MB-1). */
+export const ProductPatchSchema = z.union([
+  z.object({ status: StatusSchema }).strict(),
+  z.object({ refreshDiscount: z.literal(true) }).strict(),
+  z.object({ discountEndsOn: z.string().nullable() }).strict(),
+]);
+export type ProductPatch = z.infer<typeof ProductPatchSchema>;
+
+export const ErrorResponseSchema = z.object({ error: z.string() });
+export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;

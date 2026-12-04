@@ -58,6 +58,11 @@ export function endOfDayKst(ymd: string): string {
   return new Date(ymdToUtcMs(ymd) + DAY_MS - 1000 - KST_OFFSET_MS).toISOString();
 }
 
+/** 그날 00:00:00 KST의 ISO 문자열(UTC). 하루 집계(분석 횟수 등)의 시작점. */
+export function startOfDayKst(ymd: string): string {
+  return new Date(ymdToUtcMs(ymd) - KST_OFFSET_MS).toISOString();
+}
+
 export function addDaysKst(ymd: string, days: number): string {
   return utcMsToYmd(ymdToUtcMs(ymd) + days * DAY_MS);
 }

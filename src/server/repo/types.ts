@@ -1,8 +1,9 @@
 import type { Device, DeviceCode } from "@/domain/device";
+import type { Category, Discount, ExtractedProduct, Product, ProductStatus } from "@/domain/product";
 
 /**
  * 저장소 인터페이스. 메모리 구현과 Supabase 구현이 같은 계약을 따른다(tests/repo/*.contract.test.ts).
- * 모든 함수는 deviceId를 첫 인자로 받는다.
+ * 모든 함수는 deviceId를 첫 인자로 받는다. 다른 기기의 리소스는 없는 것(null)으로 다룬다.
  */
 export interface DeviceRepo {
   /** 행이 없으면 만들고, last_seen_at은 마지막 갱신에서 하루가 지났을 때만 갱신한다. */
@@ -11,17 +12,84 @@ export interface DeviceRepo {
   get(deviceId: DeviceCode): Promise<Device | null>;
 }
 
+/** 저장할 상품: 분석 결과에서 카테고리가 정해진 것. */
+export type NewProduct = Omit<ExtractedProduct, "category"> & { category: Category };
+
+/** S1에서 바꿀 수 있는 필드. */
+export type ProductUpdate = Partial<{ status: ProductStatus; discount: Discount }>;
+
+export interface ProductRepo {
+  /** 휴지통을 뺀 상품, 최신순. */
+  list(deviceId: DeviceCode): Promise<Product[]>;
+  /** 휴지통 상품도 돌려준다(deletedAt으로 구분). */
+  get(deviceId: DeviceCode, id: string): Promise<Product | null>;
+  /** 같은 링크의 상품. 휴지통 상품도 돌려준다(TR-5). */
+  findByUrl(deviceId: DeviceCode, url: string): Promise<Product | null>;
+  /** 같은 기기에 같은 링크가 있으면 DuplicateUrlError. */
+  insert(deviceId: DeviceCode, input: NewProduct, now?: Date): Promise<Product>;
+  update(deviceId: DeviceCode, id: string, patch: ProductUpdate, now?: Date): Promise<Product | null>;
+  /** 휴지통으로(deleted_at = now). 없거나 이미 휴지통이면 null. */
+  softDelete(deviceId: DeviceCode, id: string, now?: Date): Promise<Product | null>;
+  /** 휴지통에서 꺼낸다. 없거나 휴지통이 아니면 null. */
+  restore(deviceId: DeviceCode, id: string, now?: Date): Promise<Product | null>;
+}
+
+/** 스크린샷 썸네일(Storage 버킷 thumbnails, 경로 <device_id>/<uuid>.webp). */
+export interface ImageRepo {
+  /** WEBP를 저장하고 Storage 경로를 돌려준다. */
+  save(deviceId: DeviceCode, webp: Uint8Array): Promise<string>;
+  /** name = <uuid>.webp. 이 기기 폴더에 없으면 null. */
+  read(deviceId: DeviceCode, name: string): Promise<Uint8Array | null>;
+  /** 이 기기 폴더의 경로만 지운다. 실패해도 던지지 않는다. */
+  remove(deviceId: DeviceCode, path: string): Promise<void>;
+}
+
+/** 분석 횟수 제한(SPEC §6). */
+export interface AnalysisLogRepo {
+  record(deviceId: DeviceCode, ok: boolean, at?: Date): Promise<void>;
+  countSince(deviceId: DeviceCode, sinceIso: string): Promise<number>;
+  /** 모든 기기 합계. deviceId는 규칙(첫 인자)을 지키려고 받을 뿐 거르지 않는다. */
+  countGlobalSince(deviceId: DeviceCode, sinceIso: string): Promise<number>;
+}
+
 export interface Repo {
   devices: DeviceRepo;
+  products: ProductRepo;
+  images: ImageRepo;
+  analysis: AnalysisLogRepo;
 }
 
 /** last_seen_at 갱신 간격(SPEC §4 "하루 한 번이면 충분"). */
 export const LAST_SEEN_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+/** 화면이 썸네일을 받는 경로(SPEC §5). */
+export const IMAGE_ROUTE_PREFIX = "/api/images/";
+export const IMAGE_NAME_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/;
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Storage 경로(<device_id>/<name>) → 화면용 주소. 기기 코드는 빼고 파일 이름만 쓴다. */
+export function imageRouteFor(path: string): string {
+  return IMAGE_ROUTE_PREFIX + path.slice(path.lastIndexOf("/") + 1);
+}
+
+/** 이 기기 폴더 안의 올바른 썸네일 경로인지. */
+export function isOwnImagePath(deviceId: DeviceCode, path: string): boolean {
+  const prefix = `${deviceId}/`;
+  return path.startsWith(prefix) && IMAGE_NAME_RE.test(path.slice(prefix.length));
+}
 
 /** 저장소 오류. 사용자에게 보여 줄 문장만 담고 내부 정보(기기 코드·키)는 담지 않는다. */
 export class RepoError extends Error {
   constructor(message = "잠시 후 다시 시도해 주세요.") {
     super(message);
     this.name = "RepoError";
+  }
+}
+
+/** 같은 기기에 같은 링크가 이미 있다(unique(device_id, url)). */
+export class DuplicateUrlError extends Error {
+  constructor() {
+    super("이미 담은 상품이에요.");
+    this.name = "DuplicateUrlError";
   }
 }
