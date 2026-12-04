@@ -1,0 +1,227 @@
+# 스크랩 v2 SPEC
+버전 1 · 2026-12-04 · Sketch 테스트 배포판
+
+## 0. 목적과 범위
+- 한 줄: 온라인 의류 쇼핑몰에서 찜한 상품을 링크·스크린샷·휴대폰 공유하기로 한곳에 모아 자동 분류하고, "무조건 살 것"·일정·할인 임박을 계기로 살지 말지 정하게 돕는 웹앱. 데스크탑과 모바일 환경 모두를 전제한다.
+- 사용자: Sketch 테스트 인터뷰이. 배포 링크 하나로, 로그인 없이 쓴다.
+- 이번 범위: 이전 스케치 기능 전부 + 무조건 살 것 + 휴지통 + Vercel·Supabase 배포와 기기별 익명 코드 + 아이폰 단축어 iCloud 배포 지원 + 앱 안 알림 + UI 리스킨.
+- 범위 밖: §13.
+
+## 1. 용어
+- 상태(status): saved = 결정 대기 / purchased = 샀어요 / dropped = 포기했어요
+- 무조건 살 것(mustBuy): 사용자가 꼭 사겠다고 표시한 상품. 알림·정렬에서 먼저.
+- 휴지통: 삭제한 상품이 30일 동안 머무는 곳. 복원할 수 있다.
+- 정리 카드: 할인이 곧 끝나는 결정 대기 상품을 한 장씩 스와이프로 정하는 화면.
+- 일정 알림: "다음주 수요일 결혼식"처럼 적은 일정의 7일 전부터 어울리는 저장 상품을 추천한다.
+- 기기 코드: 기기별 익명 ID. 로그인 대신 쓴다.
+
+## 2. 원칙
+- Vertical slice: 슬라이스마다 기능 + 데이터 + 화면 + 배포까지 완주한다.
+- Mock first: ANTHROPIC_API_KEY가 없거나 EXTRACTOR=mock이면 mock 분석기. 화면에 "데모 모드"를 표시한다.
+- 개인정보를 받지 않는다: 이름·이메일·전화번호·로그인 없음.
+- One-way door(바꾸기 전에 사람에게 묻는다): DB 스키마, 기기 코드 방식과 쿠키 이름, /api/ingest 요청·응답 형식(배포된 단축어가 의존), 공유 대상 경로 /share, 카테고리 분류표, 휴지통 보관 기간.
+- Two-way door(상수로 빼 두고 자유롭게 바꾼다): 문구, 색, 정렬, 임계값(일수·시간·횟수).
+
+## 3. 날짜·시간
+- 기준 시간대는 Asia/Seoul. 서버(Vercel)는 UTC이므로 서버 로컬 시간대에 기대지 않는다.
+- src/lib/kst.ts: todayKst() "YYYY-MM-DD", endOfDayKst(ymd) → 그날 23:59:59 KST의 ISO, addDaysKst, daysBetweenKst, formatKst(ymd) → "12월 9일 (수)", weekdayKst, seasonOfKst(ymd)(12~2월 겨울, 3~5월 봄, 6~8월 여름, 9~11월 가을).
+- DB: 시각은 timestamptz(UTC), 달력 날짜는 date(KST 기준). 둘을 섞지 않는다.
+- 테스트는 TZ=UTC에서 돈다. KST 자정 경계(UTC 14:59 ↔ 15:00)에서 "오늘"이 바뀌는 테스트를 둔다.
+
+## 4. 기기 코드 (익명 ID)
+- 쿠키가 없는 요청에 프록시(미들웨어)가 sid 쿠키를 발급한다: crypto.randomUUID(), HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age 400일.
+- 서버는 sid로 devices 행을 찾고 없으면 만든다. last_seen_at은 하루 한 번 갱신하면 충분하다.
+- 아이폰 단축어는 쿠키가 없으므로 헤더 x-scrap-code에 기기 코드를 담아 /api/ingest만 호출한다. 쿼리스트링에는 코드를 넣지 않는다(로그에 남는다).
+- 다른 기기에서 이어 쓰기: 설정 화면에서 "이어 쓰기 링크"(/link#<코드>)를 복사하거나, 다른 기기의 설정 화면에 코드를 붙여넣는다. /link 페이지는 해시에서 코드를 읽고, 확인 버튼 → POST /api/link → 쿠키 교체. 해시를 쓰는 이유는 서버 로그에 코드가 남지 않게 하려는 것.
+- 기기 코드는 비밀번호처럼 다룬다: 로그·에러·분석 이벤트에 남기지 않고, 화면에는 설정 화면에서만 보여 준다.
+- 알려진 한계: 아이폰은 사파리와 "홈 화면에 추가"한 웹앱의 저장소가 분리될 수 있다 → 설정 화면 안내 + 코드 입력으로 해결.
+
+## 5. 데이터 스키마 (supabase/migrations/0001_init.sql)
+devices
+  id uuid primary key            -- = sid 쿠키 값
+  created_at timestamptz not null default now()
+  last_seen_at timestamptz not null default now()
+
+products
+  id uuid primary key default gen_random_uuid()
+  device_id uuid not null references devices(id) on delete cascade
+  source text not null           -- 'musinsa' | '29cm' | 'wconcept' | 'screenshot' | 'other'
+  url text                       -- 스크린샷이면 null
+  name text not null
+  brand text
+  image_url text                 -- 링크 상품의 외부 이미지 주소
+  image_path text                -- 스크린샷 썸네일의 Storage 경로 <device_id>/<uuid>.webp
+  price integer not null check (price >= 0)
+  original_price integer
+  category_main text not null
+  category_sub text not null
+  season text[] not null default '{}'
+  color text
+  formality text                 -- 'casual' | 'smart_casual' | 'formal' | null
+  style_tags text[] not null default '{}'
+  is_on_sale boolean not null default false
+  sale_price integer
+  discount_ends_at timestamptz
+  discount_fetched_at timestamptz not null
+  status text not null default 'saved'   -- 'saved' | 'purchased' | 'dropped'
+  must_buy boolean not null default false
+  must_buy_note text
+  must_buy_at timestamptz
+  deleted_at timestamptz         -- not null이면 휴지통
+  created_at timestamptz not null default now()
+  updated_at timestamptz not null default now()
+  unique index (device_id, url) where url is not null
+  index (device_id, deleted_at, created_at desc)
+
+triggers                         -- 일정
+  id uuid primary key default gen_random_uuid()
+  device_id uuid not null references devices(id) on delete cascade
+  text text not null             -- 원문
+  title text not null            -- 날짜 표현을 뺀 이름
+  event_date date not null       -- KST 달력 날짜
+  notify_on date not null        -- event_date - 7일
+  dismissed boolean not null default false
+  created_at timestamptz not null default now()
+
+alert_dismissals                 -- 확인한 알림
+  device_id uuid not null references devices(id) on delete cascade
+  alert_key text not null
+  dismissed_at timestamptz not null default now()
+  primary key (device_id, alert_key)
+
+analysis_log                     -- 분석 횟수 제한
+  id bigint generated always as identity primary key
+  device_id uuid not null references devices(id) on delete cascade
+  at timestamptz not null default now()
+  ok boolean not null
+
+- enum 값은 check 제약으로 지킨다.
+- 모든 테이블 RLS 켜기, 정책 없음(anon·authenticated 접근 차단). 서버만 service role 키로 접근한다.
+- Storage 버킷 thumbnails는 private. 화면은 /api/images/<uuid>.webp로 받고, 라우트가 쿠키의 기기와 경로 앞부분(<device_id>/)을 확인한 뒤 내려준다. 응답 헤더 Cache-Control: private, max-age=31536000, immutable.
+- 도메인 타입의 정본은 src/domain/product.ts의 zod 스키마. DB 행 ↔ 도메인 변환은 repo 안에서만.
+- 카테고리 분류표는 이전 contracts/product.ts의 CATEGORY_TREE 그대로(상의·하의·아우터·원피스·신발·가방·액세서리·기타).
+
+## 6. 분석기 (이식)
+- ../pulse-team/src/modules/a/extractor/*, classifier.ts와 관련 테스트(tests/a/realExtractor, thumbnail, acceptance의 분석 부분)를 src/server/extractor/로 옮긴다. 동작은 바꾸지 않는다:
+  - SSRF 방어(사설·예약 주소 차단, 리다이렉트마다 재검사), robots.txt 준수(무신사만 예외), 12초·2MB 제한
+  - 메타·JSON-LD·__NEXT_DATA__·본문 → Claude 구조화 출력, JSON-LD 가격 우선, 분류표 밖이면 규칙 분류기
+  - 사이트가 막으면 Anthropic web_fetch 도구로 재시도, 그래도 안 되면 "스크린샷으로 추가해 주세요"
+  - 스크린샷: JPG·PNG·GIF·WEBP, 상품 사진 영역(imageBox)을 sharp로 잘라 600px WEBP
+  - 모델 이름·시스템 프롬프트·JSON 스키마는 이전 llm.ts 그대로
+- 바꾸는 점:
+  - 썸네일 저장소 = Supabase Storage(§5). 영구 삭제 때 같이 지운다.
+  - 분석하는 라우트(/api/products POST, /api/ingest, /share, 할인 새로고침)는 export const maxDuration = 300(Vercel Hobby 최대). 모델 호출 타임아웃 60초, web_fetch 이어 받기 최대 3턴.
+  - 분석 횟수 제한: 기기당 하루(KST) 40회, 전체 하루 400회. env(LIMIT_PER_DEVICE, LIMIT_GLOBAL)로 조절. 넘으면 "오늘 분석 횟수를 다 썼어요. 내일 다시 시도해 주세요."
+  - wconcept.co.kr 도메인은 source = 'wconcept'.
+  - mock 분석기는 유지한다(키 없이 개발·테스트).
+- 이전 코드의 onProductChanged(메모리 이벤트)는 옮기지 않는다. 서버리스 인스턴스끼리 공유되지 않고, 알림은 조회할 때 계산하므로 필요 없다.
+
+## 7. 입력 경로
+### 7.1 웹 담기 — 저장함 하단 입력창
+- 첫 화면은 저장함(/saved)이다. 담기 전용 화면은 없고, 저장함 화면(/saved, /saved/[folder]) 하단에 고정된 입력창으로 담는다. 저장된 상품을 보면서 바로 담는 구조.
+- 배치: 평소에는 한 줄(클립 버튼 + 입력칸 + 보내기). 포커스하거나 이미지를 넣으면 위로 펼쳐져 미리보기가 보인다. 모바일은 하단 탭바 바로 위, 데스크톱은 본문 하단 가운데(최대 너비 720px). 휴대폰 키보드가 올라오면 입력창도 같이 올라간다(visualViewport). 마지막 카드가 입력창에 가리지 않게 본문 아래 여백을 둔다.
+- 이미지는 저장함 화면 어디에 끌어다 놓아도 입력창으로 들어간다.
+- 담기에 성공하면 목록을 다시 불러오고, 상품이 들어간 폴더(폴더 안이면 새 카드)를 잠깐 강조한다.
+- 입력창 동작은 이전 InputView 그대로: 텍스트 속 첫 https 링크, 이미지 첨부(버튼·드래그·붙여넣기, 여러 장), 미리보기·빼기, Enter 전송(한글 조합 중 제외), "업로드 중" 팝업, 성공 토스트 "'상의' 폴더에 담았어요 · 보러 가기", 실패 문장 표시.
+- 이미지는 올리기 전에 브라우저에서 줄인다: 긴 변 2000px, JPEG 품질 0.85, 3.5MB 이하. Vercel 함수의 요청 본문 한도가 4.5MB다.
+### 7.2 안드로이드 공유하기
+- manifest share_target → POST /share (multipart: title, text, url, file). 이전 src/app/share/*를 이식: "업로드 중" HTML을 먼저 스트리밍하고, 끝나면 /saved?shared=<대분류> 또는 /saved?shareError=<문장>으로 이동. 링크는 url → text → title 순서로 첫 http(s) 주소, 끝 문장부호 제거.
+- PWA: 이름 "스크랩", 하트 아이콘 192·512, display standalone, 캐시 없는 최소 서비스 워커.
+- 실기기 확인 항목: 설치된 웹앱의 /share 요청에 sid 쿠키가 실리는지. 안 실리면 서비스 워커가 /share POST를 가로채 IndexedDB에 둔 코드를 x-scrap-code 헤더로 붙여 다시 보내는 방식으로 바꾼다(바꾸기 전에 묻는다).
+- 큰 이미지로 413 오류가 나면 사람에게 먼저 묻는다(서비스 워커에서 압축 / Vercel의 큰 요청 본문 옵션).
+### 7.3 아이폰 단축어
+- POST /api/ingest, 헤더 x-scrap-code. 본문은 JSON {url} 또는 multipart file.
+- 응답은 항상 HTTP 200 JSON: 성공 {ok: true, name, category} / 실패 {ok: false, error}. 단축어가 error 문장을 알림으로 보여 줄 수 있게.
+- 설정 화면 "아이폰 단축어" 카드: ① 기기 코드 복사 ② "단축어 받기" 버튼(NEXT_PUBLIC_IOS_SHORTCUT_URL의 iCloud 링크) ③ "단축어를 추가할 때 묻는 칸에 방금 복사한 코드를 붙여넣으세요" ④ 사용법(공유 → 찜에 담기). env가 비어 있으면 "준비 중이에요".
+- 단축어는 사람이 만든다. docs/IOS_SHORTCUT.md에 만드는 법을 쓴다: 첫 동작 = 텍스트(기기 코드) + 가져오기 질문, 입력에 URL이 있으면 JSON {url}, 없으면 이미지를 JPEG로 바꿔 multipart file, 헤더 x-scrap-code, 결과의 name 또는 error로 알림.
+
+## 8. 기능 명세 (EARS. ID를 테스트 이름에 쓴다)
+### 8.1 저장함 (/saved, /saved/[folder])
+- SAV-1 저장함을 열면 대분류 폴더를 보여 준다: 사진 3장 모자이크, "N개 · 결정 대기 N개". 휴지통 상품은 세지 않는다.
+- SAV-2 결정 대기인 무조건 살 것 상품이 있으면 맨 앞에 "무조건 살 것" 폴더를 보여 준다(카테고리 무관).
+- SAV-3 맨 끝에 "휴지통 (N)" 항목을 보여 준다. 0개면 흐리게.
+- SAV-4 폴더 안: 소분류 칩(2개 이상일 때), 정렬 = 무조건 살 것 → 결정 대기 → 최신순. 폴더가 비면 저장함으로 돌아간다.
+- SAV-5 아무것도 없으면 "아직 담은 상품이 없어요. 아래 입력창에 상품 링크나 스크린샷을 넣어 보세요"와 입력창을 가리키는 표시를 보여 준다. 데스크톱에서는 입력창에 자동 포커스.
+### 8.2 상품 카드
+- CARD-1 사진(링크 상품은 누르면 원래 페이지를 새 탭으로), 브랜드, 이름, 가격(할인가 + 정가 취소선), 소분류. 사진이 없으면 대분류 색의 기본 그림.
+- CARD-2 할인 배지: 종료일이 있으면 "할인 N일 후 종료" / "할인 오늘 종료"(2일 이하 강조). 할인 중인데 종료일이 없으면 "할인 중 · 종료일 미정". 일수는 KST 달력 기준.
+- CARD-3 결정 대기면 [샀어요] [포기했어요], 결정했으면 상태 + [되돌리기].
+- CARD-4 할인 새로고침은 링크 상품만. 스크린샷 상품은 버튼을 흐리게 두고, 누르면 모델 호출하지 않고 "링크로 담은 상품만 할인 새로고침이 가능해요".
+- CARD-5 종료일 입력·수정·미정으로: 할인 중인 결정 대기 상품만, 오늘 이후 날짜만, 그날 23:59:59 KST로 저장. 새로고침 결과에 종료일이 없으면 직접 넣은 미래 종료일을 유지한다.
+- CARD-6 [무조건 살 것] 토글(§8.3)과 [삭제](§8.4).
+### 8.3 무조건 살 것
+- MB-1 카드의 무조건 살 것 버튼을 누르면 켜고 끈다. 켤 때 한 줄 메모(선택, 40자, 예: "월급날 사기")를 받을 수 있다. 끄면 메모를 지운다. must_buy_at에 켠 시각을 남긴다.
+- MB-2 무조건 살 것 상품은 카드에 별 배지와 메모를 보여 주고, 저장함·추천·정리 카드에서 먼저 정렬한다.
+- MB-3 결정 대기인 무조건 살 것 상품이 다음 상태면 "무조건 살 것 알림"을 만든다(위가 우선): (a) 할인 종료까지 3일 이하(MUST_BUY_ENDING_DAYS = 3) (b) 할인 중(종료일 미정 포함).
+- MB-4 알림 키 = mustbuy:<상품 id>:<a|b>:<종료일 YYYY-MM-DD 또는 none>. [확인]을 누르면 alert_dismissals에 저장하고, 이유나 종료일이 바뀌면 다시 뜬다.
+- MB-5 샀어요·포기·삭제되면 그 상품의 알림은 사라진다(조회할 때 계산하므로 자동).
+- MB-6 알림 화면 맨 위 "무조건 살 것" 섹션: 알림이 있는 상품 먼저, 그 아래 "할인 소식을 기다리는 중 N개"(접어 둠).
+### 8.4 휴지통 (/trash)
+- TR-1 삭제를 누르면 확인창 없이 휴지통으로 옮기고(deleted_at = 지금), 5초 동안 [되돌리기] 토스트를 띄운다.
+- TR-2 휴지통 상품은 저장함·알림·정리 카드·추천·배지에서 모두 빠진다.
+- TR-3 휴지통 화면: 최근 삭제 순, 카드마다 "N일 후 영구 삭제", [복원] [영구 삭제]. 위쪽에 [휴지통 비우기](확인창).
+- TR-4 삭제 후 30일(TRASH_DAYS)이 지나면 영구 삭제한다. 휴지통·저장함을 조회할 때 지연 정리한다(크론 없음). 영구 삭제 때 Storage 썸네일도 지운다.
+- TR-5 휴지통에 있는 상품과 같은 링크를 다시 담으면, 다시 분석하지 않고 복원하고 "휴지통에 있던 상품을 다시 꺼냈어요"라고 알린다. 휴지통 밖에 같은 링크가 있으면 기존 상품을 돌려주고 "이미 담은 상품이에요"라고 알린다.
+- TR-6 "포기했어요"는 휴지통과 별개다. 결정 기록으로 폴더에 남는다.
+### 8.5 일정 알림 (이전 b-2 이식)
+- SCH-1 일정 문장 해석은 이전 schedule.ts 규칙 그대로(오늘·내일·모레·글피, 이번주·다음주·다다음주 X요일, X요일, M월 D일, M/D, YYYY-MM-DD, N일 후, N주 후). 날짜 계산만 kst.ts로 바꾼다. 날짜를 못 읽으면 날짜 선택칸을 쓴다. 지난 날짜는 거절한다.
+- SCH-2 입력하는 동안 미리보기: "12월 9일 (수) · 결혼식 · 결혼식에 어울리는 옷을 골라 드릴게요".
+- SCH-3 행사 7종(결혼식·면접·출근·데이트·파티·여행·운동) → 격식·태그. 추천은 이전 recommend.ts 그대로: 결정 대기만, 계절이 안 맞으면 제외, 행사가 있으면 태그나 격식 중 하나는 맞아야 함, 점수(태그 3, 격식 2/1, 계절 1, 무조건 살 것 2, 할인 1, 일정 전 할인 종료 +1), 최대 6개, 이유 칩.
+- SCH-4 일정 7일 전부터 "지금 볼 알림", 그 전은 "예정된 알림", 확인하면 "확인한 알림"(다시 보기 가능). 지난 일정은 빠진다. 일정을 지울 수 있다.
+### 8.6 알림 화면 (/alerts)과 배지 — 앱 안 알림만
+- NOTI-1 알림 화면 순서: 무조건 살 것(§8.3) → 지금 볼 일정 알림 → 일정 입력칸 → 예정된 알림 → 확인한 알림.
+- NOTI-2 알림 탭 배지 = 확인하지 않은 무조건 살 것 알림 수 + 확인하지 않은 지금 볼 일정 알림 수. 정리 탭 배지 = 정리 카드 수.
+- NOTI-3 배지는 앱을 열 때, 창이 다시 포커스될 때, 알림·정리·상품 카드에서 무언가 바꿨을 때 다시 센다. 계산은 조회 시점에 서버에서 한다(크론·푸시 없음).
+- NOTI-4 브라우저 탭 제목에 알림 배지 수를 붙인다: "(2) 스크랩".
+### 8.7 정리 카드 (/cards) (이전 b-3 이식)
+- CLN-1 대상: 결정 대기 + 할인 중 + 종료까지 24시간 이내(CLEANUP_HOURS = 24). 정렬: 무조건 살 것 먼저, 그다음 임박순.
+- CLN-2 카드 3장 겹침, 100px 넘게 끌면 결정(오른쪽 = 샀어요, 왼쪽 = 포기했어요), 버튼, ←/→ 키, 스탬프, 5초 되돌리기, 진행률, "할인 종료까지 N시간 M분"(30초마다 갱신), 할인율, "상품 페이지 열기", 빈 상태.
+### 8.8 설정 (/settings)
+- SET-1 내 기기 코드(복사), 다른 기기에서 이어 쓰기(링크 복사 / 코드 입력), 아이폰 단축어 카드(§7.3), 안드로이드 설치 안내(크롬 → 앱 설치, 삼성 인터넷은 공유 목록에 안 뜸), 데모 모드 여부, 휴지통 바로가기.
+
+## 9. API (모두 기기 범위. 다른 기기의 id는 404. 오류는 {error: 사용자에게 보여 줄 한국어 문장})
+- GET /api/me → {code, mode: 'real' | 'mock'}
+- POST /api/link {code} → 쿠키 교체(형식 검사, 없는 코드면 404)
+- GET /api/products?folder=<대분류 | mustbuy>&sub=<소분류>
+- POST /api/products  JSON {url} | multipart file → 201 {product, notice?: 'restored' | 'duplicate'}
+- PATCH /api/products/:id  {status} | {refreshDiscount: true} | {discountEndsOn: 'YYYY-MM-DD' | null} | {mustBuy: boolean, mustBuyNote?: string | null}
+- DELETE /api/products/:id → 휴지통으로
+- GET /api/trash · POST /api/trash/:id/restore · DELETE /api/trash/:id · DELETE /api/trash
+- GET /api/alerts → {mustBuy: {active[], waiting[]}, schedule[], badge: {alerts, cards}}
+- POST /api/alerts/dismiss {key}
+- POST /api/triggers {text, date?} · PATCH /api/triggers/:id {dismissed} · DELETE /api/triggers/:id
+- GET /api/cards
+- GET /api/images/:name
+- POST /api/ingest (아이폰, 헤더 x-scrap-code, §7.3)
+- POST /share (안드로이드, §7.2)
+
+## 10. 화면과 디자인
+- 경로: / → /saved 리다이렉트(첫 화면 = 저장함) · /saved · /saved/[folder] · /trash · /alerts · /cards · /settings · /link. 담기 전용 화면은 없다(§7.1).
+- 셸: 데스크톱 = 왼쪽 세로 내비(저장함·알림·정리·설정 4개, 배지). 640px 이하 = 하단 탭바(같은 4개, safe-area 여백). 저장함 화면에서는 하단 입력창이 탭바 바로 위에 붙는다.
+- 리스킨: 이전 스케치는 흰 바탕·검정 포인트·얇은 선·왼쪽 사이드바·가운데 입력창이라 Claude와 비슷해 보였다. 첫 화면을 저장함으로 바꾸고 입력창을 하단으로 내린 것(§7.1) 말고는 정보 구조를 유지하고 색·폰트·모양만 바꾼다.
+- 토큰(src/styles/tokens.css, 시작값. 바꿔도 된다):
+  --bg #F5F6F8 / --surface #FFFFFF / --text #191F28 / --sub #6B7684 / --muted #ADB5BD / --line #E9ECEF
+  --primary #6C5CE7 / --primary-weak #EFEDFD / --buy #2F6BFF / --drop #F04452 / --star #FFB020
+  --radius-card 20px / --radius-btn 999px / --radius-input 14px / --shadow 0 2px 12px rgba(25,31,40,.06)
+  폰트: Pretendard Variable. 숫자는 font-variant-numeric: tabular-nums
+- 카드는 선 대신 흰 면 + 옅은 그림자, 버튼은 pill, 대분류 폴더는 색 점이나 옅은 배경. 하위 화면은 토큰 변수만 쓴다.
+- 접근성: 아이콘 버튼은 aria-label, 포커스 링, 터치 영역 44px 이상.
+
+## 11. 테스트 (harness)
+- vitest, TZ=UTC. npm test · typecheck · build 통과가 슬라이스 완료 조건.
+- 이식 테스트: 분석기(HTML 파싱, 링크·스크린샷 가짜 모델, SSRF, robots, web_fetch 폴백, 썸네일), 일정 파서, 추천, pickSharedUrl, resolveShare, /share 스트리밍.
+- repo 계약 테스트: 메모리 구현은 항상, Supabase 구현은 SUPABASE_TEST_URL이 있을 때만 같은 테스트를 돌린다.
+- 새 테스트: 기기 분리(A 기기 상품을 B 기기로 조회·수정·삭제 불가), SAV·CARD·MB·TR·SCH·NOTI·CLN 각 ID, KST 경계, 분석 횟수 제한, /api/ingest 응답 형식.
+- 슬라이스마다 docs/CHECKLIST.md에 배포 주소에서 손으로 확인할 항목을 더한다.
+
+## 12. 슬라이스
+- S0 뼈대 + 첫 배포: 스키마 전부, 기기 코드, 셸·토큰, /api/me, /settings 기본
+- S1 담기 → 저장함: 분석기 이식, 저장함·카드와 하단 입력창(§7.1·§8.1·§8.2, 삭제는 휴지통으로 옮기기까지만), 썸네일, 횟수 제한
+- S2 무조건 살 것 + 휴지통: §8.3의 MB-1·MB-2, §8.4 전부, SAV-2·SAV-3
+- S3 알림 + 정리 카드: §8.3의 MB-3~MB-6, §8.5, §8.6, §8.7
+- S4 휴대폰 공유 + 기기 연결: §7.2, §7.3, §4 이어 쓰기, §8.8, docs/IOS_SHORTCUT.md
+- S5 다듬기 + 최종 확인: 360px·1280px 점검, 빈·로딩·오류 상태, 토큰 밖 색 정리, CHECKLIST 전체
+- 스키마를 S0에서 다 만들어 두므로 S1 뒤의 S2·S3·S4는 브랜치를 나눠 동시에 해도 된다(셸·배지 파일만 조심).
+
+## 13. 하지 않는 것
+로그인, 이메일·푸시 알림, 서버 스케줄러(크론), 텔레그램·카카오, 가격 자동 주기 갱신, 사용법·인터뷰 체크리스트 문서(별도 작업), 다국어.
