@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { isDeviceCode, SID_COOKIE, SID_MAX_AGE_SECONDS, withSid } from "@/server/device";
@@ -90,5 +90,34 @@ describe("§4 프록시 matcher", () => {
     expect(match("/icon-192.png")).toBe(false);
     expect(match("/sw.js")).toBe(false);
     expect(match("/manifest.webmanifest")).toBe(false);
+  });
+});
+
+describe("§7.2 /share 요청에 sid 쿠키가 실렸는지 로그로 남긴다", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  function post(path: string, cookie?: string) {
+    const headers = new Headers();
+    if (cookie) headers.set("cookie", cookie);
+    return new NextRequest(`https://scrap.example${path}`, { method: "POST", headers });
+  }
+
+  it("§7.2 쿠키가 있으면 '있음', 값은 로그에 없다", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    proxy(post("/share", `${SID_COOKIE}=${VALID}`));
+    expect(log).toHaveBeenCalledWith("[share] sid 쿠키 있음");
+    expect(JSON.stringify(log.mock.calls)).not.toContain(VALID);
+  });
+
+  it("§7.2 쿠키가 없으면 '없음'", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    proxy(post("/share"));
+    expect(log).toHaveBeenCalledWith("[share] sid 쿠키 없음");
+  });
+
+  it("§7.2 /share POST가 아니면 남기지 않는다", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    proxy(req("/saved"));
+    expect(log).not.toHaveBeenCalled();
   });
 });

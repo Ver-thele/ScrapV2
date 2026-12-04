@@ -285,6 +285,67 @@ a {
   font-weight: 600;
 }
 
+.card__actions {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card__divider {
+  margin: 18px 0 14px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.steps {
+  margin: 14px 0 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.steps li::marker {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.steps .code-row {
+  margin-top: 8px;
+}
+
+.link-form {
+  margin-top: 4px;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.text-input {
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
+.form-error {
+  margin: 10px 0 0;
+  color: var(--drop);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 /* 하단 입력창은 src/styles/saved.css (SPEC §7.1) */
 
 .icon-btn {

@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 
-/** 값을 클립보드에 복사한다. 결과는 aria-live로 읽어 준다. */
-export function CopyButton({ value, label = "복사" }: { value: string; label?: string }) {
+/**
+ * 값을 클립보드에 복사한다. 결과는 aria-live로 읽어 준다.
+ * value가 함수면 누른 순간에 만든다(예: 브라우저 주소가 들어가는 이어 쓰기 링크).
+ */
+export function CopyButton({ value, label = "복사" }: { value: string | (() => string); label?: string }) {
   const [status, setStatus] = useState<"idle" | "done" | "fail">("idle");
 
   useEffect(() => {
@@ -13,13 +16,14 @@ export function CopyButton({ value, label = "복사" }: { value: string; label?:
   }, [status]);
 
   async function copy() {
+    const text = typeof value === "function" ? value() : value;
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value);
+        await navigator.clipboard.writeText(text);
       } else {
         // http(로컬)나 오래된 브라우저용
         const el = document.createElement("textarea");
-        el.value = value;
+        el.value = text;
         el.setAttribute("readonly", "");
         el.style.position = "fixed";
         el.style.opacity = "0";

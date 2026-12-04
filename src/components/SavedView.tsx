@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AddProductResponse, Folder, MainCategory, Product } from "@/domain/product";
+import { MainCategorySchema, type AddProductResponse, type Folder, type MainCategory, type Product } from "@/domain/product";
 import { fetchProducts, restoreProduct } from "@/lib/clientApi";
 import {
   filterInFolder,
@@ -55,6 +55,18 @@ export function SavedView(props: {
     } catch (e) {
       show({ text: e instanceof Error ? e.message : "목록을 불러오지 못했어요.", error: true });
     }
+  }, [show]);
+
+  // SPEC §7.2: 휴대폰 공유하기가 끝나면 /saved?shared=<대분류> 또는 ?shareError=<문장>으로 돌아온다. 토스트로 알리고 주소를 정리한다.
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const shared = MainCategorySchema.safeParse(sp.get("shared"));
+    const shareError = sp.get("shareError");
+    if (!shared.success && !shareError) return;
+    // 주소는 누구나 만들 수 있으니 대분류는 분류표로 확인하고, 오류 문장은 길이를 제한한다
+    if (shareError) show({ text: shareError.slice(0, 200), error: true });
+    else if (shared.success) show({ text: `'${shared.data}' 폴더에 담았어요`, action: { label: "보러 가기", href: folderHref(shared.data) } });
+    window.history.replaceState(null, "", window.location.pathname);
   }, [show]);
 
   // 서버가 새 목록을 주면(같은 화면으로 다시 이동, router.refresh 등) 그것을 쓴다

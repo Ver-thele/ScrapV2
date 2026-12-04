@@ -148,3 +148,12 @@ export function deleteTrigger(id: string): Promise<void> {
 export function fetchCards(): Promise<Product[]> {
   return request("/api/cards", {}, (v) => ProductListResponseSchema.parse(v).products);
 }
+
+/** SPEC §4·§9 이어 쓰기: 다른 기기의 코드로 이 브라우저의 기기를 바꾼다(성공하면 sid 쿠키가 바뀐다). */
+export function linkDevice(code: string): Promise<void> {
+  return request(
+    "/api/link",
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) },
+    (v) => void OkResponseSchema.parse(v),
+  );
+}

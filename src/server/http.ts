@@ -16,17 +16,24 @@ export const GENERIC_ERROR = "잠시 후 다시 시도해 주세요.";
 export const ANALYSIS_ERROR = "상품을 분석하지 못했어요. 잠시 후 다시 시도하거나 스크린샷으로 추가해 주세요.";
 
 /**
- * 오류 → {error: 한국어 문장}. 우리가 쓴 문장만 그대로 보여 주고,
+ * 오류 → 사용자에게 보여 줄 한국어 문장과 HTTP 상태. 우리가 쓴 문장만 그대로 보여 주고,
  * 그 밖의 오류(모델·네트워크·라이브러리)는 내부 메시지를 숨기고 일반 문장으로 바꾼다.
  * 로그에는 오류 이름만 남긴다(메시지에 키·기기 코드가 섞일 수 있다).
+ * /share·/api/ingest처럼 상태 코드 대신 문장만 쓰는 곳도 이 함수를 쓴다.
  */
-export function errorResponse(e: unknown, tag: string, opts: { analyzing?: boolean } = {}) {
-  if (e instanceof UserInputError) return json({ error: e.message }, 400);
-  if (e instanceof NotFoundError) return json({ error: e.message }, 404);
-  if (e instanceof LimitExceededError) return json({ error: e.message }, 429);
-  if (e instanceof ExtractionError || e instanceof PageFetchError) return json({ error: e.message }, 422);
-  if (e instanceof NoDeviceError) return json({ error: e.message }, 401);
-  if (e instanceof RepoError) return json({ error: e.message }, 503);
+export function describeError(e: unknown, tag: string, opts: { analyzing?: boolean } = {}): { status: number; message: string } {
+  if (e instanceof UserInputError) return { status: 400, message: e.message };
+  if (e instanceof NotFoundError) return { status: 404, message: e.message };
+  if (e instanceof LimitExceededError) return { status: 429, message: e.message };
+  if (e instanceof ExtractionError || e instanceof PageFetchError) return { status: 422, message: e.message };
+  if (e instanceof NoDeviceError) return { status: 401, message: e.message };
+  if (e instanceof RepoError) return { status: 503, message: e.message };
   console.error(`[${tag}] 실패: ${e instanceof Error ? e.name : "unknown"}`);
-  return json({ error: opts.analyzing ? ANALYSIS_ERROR : GENERIC_ERROR }, opts.analyzing ? 502 : 500);
+  return opts.analyzing ? { status: 502, message: ANALYSIS_ERROR } : { status: 500, message: GENERIC_ERROR };
+}
+
+/** 오류 → {error: 한국어 문장} (SPEC §9). */
+export function errorResponse(e: unknown, tag: string, opts: { analyzing?: boolean } = {}) {
+  const { status, message } = describeError(e, tag, opts);
+  return json({ error: message }, status);
 }

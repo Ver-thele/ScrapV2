@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { AppShell } from "@/components/AppShell";
+import RegisterSW from "@/components/RegisterSW";
 import { touchCurrentDevice } from "@/server/currentDevice";
 import "@/styles/tokens.css";
 import "./globals.css";
@@ -32,6 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="ko" className={pretendard.variable}>
       <body>
+        <RegisterSW />
         <AppShell>{children}</AppShell>
       </body>
     </html>
