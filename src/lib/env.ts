@@ -31,14 +31,41 @@ const EnvSchema = z
     if (!env.SUPABASE_URL) ctx.addIssue({ code: "custom", path: ["SUPABASE_URL"], message: "STORE=supabase면 필요해요" });
     if (!env.SUPABASE_SERVICE_ROLE_KEY)
       ctx.addIssue({ code: "custom", path: ["SUPABASE_SERVICE_ROLE_KEY"], message: "STORE=supabase면 필요해요" });
+    else if (isBrowserKey(env.SUPABASE_SERVICE_ROLE_KEY))
+      ctx.addIssue({
+        code: "custom",
+        path: ["SUPABASE_SERVICE_ROLE_KEY"],
+        message: "anon/publishable 키가 들어 있어요. service_role(secret) 키를 넣어 주세요",
+      });
   });
+
+/**
+ * 브라우저용 키(anon JWT, sb_publishable_)인지. RLS 정책이 없으니 이 키로는 모든 쓰기가 42501로 막힌다.
+ * 키 값 자체는 어디에도 남기지 않는다.
+ */
+function isBrowserKey(key: string): boolean {
+  if (key.startsWith("sb_publishable_")) return true;
+  const payload = key.split(".")[1];
+  if (!payload) return false;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { role?: unknown };
+    return claims.role === "anon" || claims.role === "authenticated";
+  } catch {
+    return false;
+  }
+}
 
 export type Env = z.infer<typeof EnvSchema>;
 
 export function parseEnv(source: Record<string, string | undefined>): Env {
   const result = EnvSchema.safeParse(source);
   if (!result.success) {
-    const names = [...new Set(result.error.issues.map((i) => i.path.join(".")))].join(", ");
+    // 이름과 우리가 쓴 설명만 넣는다(zod 기본 문장에는 값이 섞일 수 있어 custom만 설명을 붙인다).
+    const names = [
+      ...new Set(
+        result.error.issues.map((i) => (i.code === "custom" ? `${i.path.join(".")}(${i.message})` : i.path.join("."))),
+      ),
+    ].join(", ");
     throw new Error(`환경변수 설정을 확인해 주세요: ${names}`);
   }
   return result.data;

@@ -60,6 +60,23 @@ describe("§5 마이그레이션 ↔ 도메인 상수", () => {
   });
 });
 
+describe("§5 0002_grants: 서버만 접근", () => {
+  const grants = readFileSync(path.resolve(__dirname, "../supabase/migrations/0002_grants.sql"), "utf8");
+  const tables = ["devices", "products", "triggers", "alert_dismissals", "analysis_log"];
+
+  it("§5 service_role에 다섯 테이블 읽기·쓰기 권한", () => {
+    const start = grants.indexOf("grant select, insert, update, delete");
+    const grant = grants.slice(start, grants.indexOf("to service_role;", start));
+    for (const t of tables) expect(grant).toContain(`public.${t}`);
+  });
+
+  it("§5 anon·authenticated는 권한을 뺀다", () => {
+    const revoke = grants.slice(grants.indexOf("revoke all"));
+    for (const t of tables) expect(revoke).toContain(`public.${t}`);
+    expect(revoke).toMatch(/from anon, authenticated;/);
+  });
+});
+
 describe("§5 카테고리 분류표는 이전 contracts/product.ts 그대로", () => {
   it("§5 대분류 8개, 순서 고정", () => {
     expect(Object.keys(CATEGORY_TREE)).toEqual(["상의", "하의", "아우터", "원피스", "신발", "가방", "액세서리", "기타"]);

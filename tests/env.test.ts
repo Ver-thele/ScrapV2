@@ -50,6 +50,34 @@ describe("env 검증", () => {
     );
   });
 
+  function fakeJwt(role: string) {
+    const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    return `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ iss: "supabase", role })}.signature`;
+  }
+
+  it("SUPABASE_SERVICE_ROLE_KEY에 anon(legacy JWT) 키를 넣으면 오류, 값은 문장에 넣지 않는다", () => {
+    const anon = fakeJwt("anon");
+    expect(() => parseEnv({ STORE: "supabase", ...supa, SUPABASE_SERVICE_ROLE_KEY: anon })).toThrow(
+      /SUPABASE_SERVICE_ROLE_KEY/,
+    );
+    try {
+      parseEnv({ STORE: "supabase", ...supa, SUPABASE_SERVICE_ROLE_KEY: anon });
+    } catch (e) {
+      expect(String(e)).not.toContain(anon);
+    }
+  });
+
+  it("SUPABASE_SERVICE_ROLE_KEY에 publishable 키를 넣으면 오류", () => {
+    expect(() =>
+      parseEnv({ STORE: "supabase", ...supa, SUPABASE_SERVICE_ROLE_KEY: "sb_publishable_abc123" }),
+    ).toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
+  });
+
+  it("service_role JWT와 sb_secret_ 키는 통과", () => {
+    expect(() => parseEnv({ STORE: "supabase", ...supa, SUPABASE_SERVICE_ROLE_KEY: fakeJwt("service_role") })).not.toThrow();
+    expect(() => parseEnv({ STORE: "supabase", ...supa, SUPABASE_SERVICE_ROLE_KEY: "sb_secret_abc123" })).not.toThrow();
+  });
+
   it("STORE=supabase + URL·키가 있으면 통과", () => {
     expect(parseEnv({ STORE: "supabase", ...supa }).STORE).toBe("supabase");
   });

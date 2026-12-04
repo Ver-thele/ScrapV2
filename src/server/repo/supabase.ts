@@ -13,9 +13,13 @@ function toDevice(row: DeviceRow): Device {
   };
 }
 
-/** 오류 코드만 남긴다(메시지에 기기 코드 같은 값이 섞일 수 있어서). */
+/**
+ * 코드와 메시지만 남긴다. 행 값이 담길 수 있는 details·hint는 남기지 않는다.
+ * 메시지에 혹시 UUID(기기 코드 등)가 섞이면 가린다.
+ */
 function fail(op: string, error: PostgrestError): never {
-  console.error(`[repo] ${op} 실패 (code=${error.code})`);
+  const message = (error.message ?? "").replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<uuid>");
+  console.error(`[repo] ${op} 실패 (code=${error.code}) ${message}`);
   throw new RepoError();
 }
 
