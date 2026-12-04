@@ -23,8 +23,8 @@ export class UserInputError extends Error {
   }
 }
 export class NotFoundError extends Error {
-  constructor() {
-    super("상품을 찾을 수 없어요.");
+  constructor(message = "상품을 찾을 수 없어요.") {
+    super(message);
     this.name = "NotFoundError";
   }
 }

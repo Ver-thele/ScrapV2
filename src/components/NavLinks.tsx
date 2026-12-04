@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useBadge } from "./AlertsProvider";
 import { BellIcon, CardsIcon, GearIcon, HeartIcon } from "./icons";
 
 type NavItem = {
@@ -13,7 +14,7 @@ type NavItem = {
   alsoActive?: string[];
 };
 
-/** SPEC §10: 저장함·알림·정리·설정 4개. 배지 수는 S3(NOTI-2)에서 채운다. */
+/** SPEC §10: 저장함·알림·정리·설정 4개. 배지(NOTI-2)는 AlertsProvider가 /api/alerts로 센다. */
 const ITEMS: NavItem[] = [
   { href: "/saved", label: "저장함", icon: <HeartIcon />, alsoActive: ["/trash"] },
   { href: "/alerts", label: "알림", icon: <BellIcon />, badgeLabel: (n) => `새 알림 ${n}개` },
@@ -21,8 +22,10 @@ const ITEMS: NavItem[] = [
   { href: "/settings", label: "설정", icon: <GearIcon /> },
 ];
 
-export function NavLinks({ badges = {} }: { badges?: Partial<Record<string, number>> }) {
+export function NavLinks() {
   const pathname = usePathname() ?? "/";
+  const badge = useBadge();
+  const badges: Partial<Record<string, number>> = { "/alerts": badge.alerts, "/cards": badge.cards };
 
   return (
     <ul className="nav__list">

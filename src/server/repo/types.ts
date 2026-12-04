@@ -1,3 +1,4 @@
+import type { Trigger } from "@/domain/alert";
 import type { Device, DeviceCode } from "@/domain/device";
 import type { Category, Discount, ExtractedProduct, Product, ProductStatus } from "@/domain/product";
 
@@ -71,11 +72,34 @@ export interface AnalysisLogRepo {
   countGlobalSince(deviceId: DeviceCode, sinceIso: string): Promise<number>;
 }
 
+/** 저장할 일정(SCH). 날짜 해석·검사는 서비스가 끝낸 뒤 넘긴다. */
+export type NewTrigger = Pick<Trigger, "text" | "title" | "date" | "notifyOn">;
+
+/** 일정(triggers 테이블). */
+export interface TriggerRepo {
+  /** 이 기기의 일정 전부, 날짜순(같은 날은 만든 순). */
+  list(deviceId: DeviceCode): Promise<Trigger[]>;
+  insert(deviceId: DeviceCode, input: NewTrigger, now?: Date): Promise<Trigger>;
+  /** 없거나 다른 기기 것이면 null. */
+  setDismissed(deviceId: DeviceCode, id: string, dismissed: boolean): Promise<Trigger | null>;
+  /** 지웠으면 true. 없거나 다른 기기 것이면 false. */
+  remove(deviceId: DeviceCode, id: string): Promise<boolean>;
+}
+
+/** 확인한 알림(alert_dismissals, MB-4). */
+export interface AlertDismissalRepo {
+  listKeys(deviceId: DeviceCode): Promise<string[]>;
+  /** 이미 있으면 그대로 둔다. */
+  add(deviceId: DeviceCode, key: string, now?: Date): Promise<void>;
+}
+
 export interface Repo {
   devices: DeviceRepo;
   products: ProductRepo;
   images: ImageRepo;
   analysis: AnalysisLogRepo;
+  triggers: TriggerRepo;
+  dismissals: AlertDismissalRepo;
 }
 
 /** last_seen_at 갱신 간격(SPEC §4 "하루 한 번이면 충분"). */

@@ -5,6 +5,7 @@ import { touchCurrentDevice } from "@/server/currentDevice";
 import "@/styles/tokens.css";
 import "./globals.css";
 import "@/styles/saved.css";
+import "@/styles/alerts.css";
 
 const pretendard = localFont({
   src: "../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2",

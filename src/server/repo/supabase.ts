@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createClient, type PostgrestError } from "@supabase/supabase-js";
+import { TriggerSchema, type Trigger } from "@/domain/alert";
 import type { Device } from "@/domain/device";
 import { ProductSchema, type Product } from "@/domain/product";
 import {
@@ -46,6 +47,31 @@ type ProductRow = {
   created_at: string;
   updated_at: string;
 };
+
+type TriggerRow = {
+  id: string;
+  device_id: string;
+  text: string;
+  title: string;
+  event_date: string;
+  notify_on: string;
+  dismissed: boolean;
+  created_at: string;
+};
+const TRIGGER_COLUMNS = "id, device_id, text, title, event_date, notify_on, dismissed, created_at";
+
+/** DB 행 → 도메인. date 컬럼은 KST 달력 날짜 "YYYY-MM-DD" 그대로 온다. */
+function toTrigger(row: TriggerRow): Trigger {
+  return TriggerSchema.parse({
+    id: row.id,
+    text: row.text,
+    title: row.title,
+    date: row.event_date,
+    notifyOn: row.notify_on,
+    dismissed: row.dismissed,
+    createdAt: new Date(row.created_at).toISOString(),
+  });
+}
 
 const PRODUCT_COLUMNS =
   "id, device_id, source, url, name, brand, image_url, image_path, price, original_price, category_main, category_sub, season, color, formality, style_tags, is_on_sale, sale_price, discount_ends_at, discount_fetched_at, status, must_buy, must_buy_note, must_buy_at, deleted_at, created_at, updated_at";
@@ -350,6 +376,81 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
           .gte("at", sinceIso);
         if (error) fail("analysis.countGlobalSince", error);
         return count ?? 0;
+      },
+    },
+
+    triggers: {
+      async list(deviceId) {
+        const { data, error } = await db
+          .from("triggers")
+          .select(TRIGGER_COLUMNS)
+          .eq("device_id", deviceId)
+          .order("event_date", { ascending: true })
+          .order("created_at", { ascending: true })
+          .returns<TriggerRow[]>();
+        if (error) fail("triggers.list", error);
+        return (data ?? []).map(toTrigger);
+      },
+      async insert(deviceId, input, now = new Date()) {
+        const { data, error } = await db
+          .from("triggers")
+          .insert({
+            device_id: deviceId,
+            text: input.text,
+            title: input.title,
+            event_date: input.date,
+            notify_on: input.notifyOn,
+            created_at: now.toISOString(),
+          })
+          .select(TRIGGER_COLUMNS)
+          .single<TriggerRow>();
+        if (error) fail("triggers.insert", error);
+        return toTrigger(data!);
+      },
+      async setDismissed(deviceId, id, dismissed) {
+        if (!UUID_RE.test(id)) return null;
+        const { data, error } = await db
+          .from("triggers")
+          .update({ dismissed })
+          .eq("device_id", deviceId)
+          .eq("id", id)
+          .select(TRIGGER_COLUMNS)
+          .maybeSingle<TriggerRow>();
+        if (error) fail("triggers.setDismissed", error);
+        return data ? toTrigger(data) : null;
+      },
+      async remove(deviceId, id) {
+        if (!UUID_RE.test(id)) return false;
+        const { data, error } = await db
+          .from("triggers")
+          .delete()
+          .eq("device_id", deviceId)
+          .eq("id", id)
+          .select("id")
+          .maybeSingle<{ id: string }>();
+        if (error) fail("triggers.remove", error);
+        return data !== null;
+      },
+    },
+
+    dismissals: {
+      async listKeys(deviceId) {
+        const { data, error } = await db
+          .from("alert_dismissals")
+          .select("alert_key")
+          .eq("device_id", deviceId)
+          .returns<{ alert_key: string }[]>();
+        if (error) fail("dismissals.listKeys", error);
+        return (data ?? []).map((r) => r.alert_key);
+      },
+      async add(deviceId, key, now = new Date()) {
+        const { error } = await db
+          .from("alert_dismissals")
+          .upsert(
+            { device_id: deviceId, alert_key: key, dismissed_at: now.toISOString() },
+            { onConflict: "device_id,alert_key", ignoreDuplicates: true },
+          );
+        if (error) fail("dismissals.add", error);
       },
     },
   };

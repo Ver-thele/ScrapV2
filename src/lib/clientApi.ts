@@ -3,6 +3,12 @@
  * 실패하면 서버가 준 한국어 문장을 담은 Error를 던진다.
  */
 import {
+  AlertsResponseSchema,
+  TriggerResponseSchema,
+  type AlertsResponse,
+  type Trigger,
+} from "@/domain/alert";
+import {
   AddProductResponseSchema,
   OkResponseSchema,
   TrashEmptiedResponseSchema,
@@ -14,6 +20,16 @@ import {
 } from "@/domain/product";
 
 const FALLBACK = "요청에 실패했어요. 잠시 후 다시 시도해 주세요.";
+
+/**
+ * NOTI-3: 상품·알림·일정을 바꾸는 요청이 성공하면 이 이벤트를 띄운다. 배지(AlertsProvider)가 듣고 다시 센다.
+ * 화면마다 따로 알리지 않아도 상품 카드·알림·정리 카드의 모든 변경이 배지에 반영된다.
+ */
+export const DATA_CHANGED_EVENT = "scrap:changed";
+
+function notifyChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
+}
 
 async function request<T>(input: string, init: RequestInit, parse: (v: unknown) => T): Promise<T> {
   let res: Response;
@@ -28,7 +44,9 @@ async function request<T>(input: string, init: RequestInit, parse: (v: unknown) 
     const msg = body && typeof body === "object" && "error" in body && typeof body.error === "string" ? body.error : FALLBACK;
     throw new Error(msg);
   }
-  return parse(body);
+  const value = parse(body);
+  if ((init.method ?? "GET").toUpperCase() !== "GET") notifyChanged();
+  return value;
 }
 
 export function fetchProducts(): Promise<Product[]> {
@@ -83,4 +101,50 @@ export function deleteForever(id: string): Promise<void> {
 /** TR-3 휴지통 비우기. 지운 개수. */
 export function emptyTrash(): Promise<number> {
   return request("/api/trash", { method: "DELETE" }, (v) => TrashEmptiedResponseSchema.parse(v).removed);
+}
+
+// ─────────────────────────────────────────────────────────────
+// S3 알림·일정·정리 카드
+// ─────────────────────────────────────────────────────────────
+
+/** NOTI-2: 알림 화면과 배지를 한 번에. */
+export function fetchAlerts(): Promise<AlertsResponse> {
+  return request("/api/alerts", {}, (v) => AlertsResponseSchema.parse(v));
+}
+
+/** MB-4 [확인]. */
+export function dismissAlert(key: string): Promise<void> {
+  return request(
+    "/api/alerts/dismiss",
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key }) },
+    (v) => void OkResponseSchema.parse(v),
+  );
+}
+
+/** SCH-1: date는 날짜 선택칸 값(선택). */
+export function addTrigger(text: string, date?: string): Promise<Trigger> {
+  return request(
+    "/api/triggers",
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, date }) },
+    (v) => TriggerResponseSchema.parse(v).trigger,
+  );
+}
+
+/** SCH-4 확인·다시 보기. */
+export function setTriggerDismissed(id: string, dismissed: boolean): Promise<Trigger> {
+  return request(
+    `/api/triggers/${encodeURIComponent(id)}`,
+    { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ dismissed }) },
+    (v) => TriggerResponseSchema.parse(v).trigger,
+  );
+}
+
+/** SCH-4 일정 지우기. */
+export function deleteTrigger(id: string): Promise<void> {
+  return request(`/api/triggers/${encodeURIComponent(id)}`, { method: "DELETE" }, (v) => void OkResponseSchema.parse(v));
+}
+
+/** CLN-1 정리 카드. */
+export function fetchCards(): Promise<Product[]> {
+  return request("/api/cards", {}, (v) => ProductListResponseSchema.parse(v).products);
 }

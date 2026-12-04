@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Trigger } from "@/domain/alert";
 import type { Device } from "@/domain/device";
 import type { Product } from "@/domain/product";
 import {
@@ -20,6 +21,8 @@ export function createMemoryRepo(): Repo {
   const products = new Map<string, Row>();
   const images = new Map<string, Uint8Array>(); // key = Storage 경로
   const log: { deviceId: string; at: number; ok: boolean }[] = [];
+  const triggers = new Map<string, { deviceId: string; trigger: Trigger }>();
+  const dismissals = new Map<string, Set<string>>(); // deviceId → alert_key
 
   const own = (deviceId: string, id: string): Row | null => {
     const row = products.get(id);
@@ -177,6 +180,43 @@ export function createMemoryRepo(): Repo {
       async countGlobalSince(_deviceId, sinceIso) {
         const since = Date.parse(sinceIso);
         return log.filter((l) => l.at >= since).length;
+      },
+    },
+
+    triggers: {
+      async list(deviceId) {
+        return [...triggers.values()]
+          .filter((r) => r.deviceId === deviceId)
+          .map((r) => ({ ...r.trigger }))
+          .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
+      },
+      async insert(deviceId, input, now = new Date()) {
+        const trigger: Trigger = { id: randomUUID(), ...input, dismissed: false, createdAt: now.toISOString() };
+        triggers.set(trigger.id, { deviceId, trigger });
+        return { ...trigger };
+      },
+      async setDismissed(deviceId, id, dismissed) {
+        const row = triggers.get(id);
+        if (!row || row.deviceId !== deviceId) return null;
+        row.trigger.dismissed = dismissed;
+        return { ...row.trigger };
+      },
+      async remove(deviceId, id) {
+        const row = triggers.get(id);
+        if (!row || row.deviceId !== deviceId) return false;
+        triggers.delete(id);
+        return true;
+      },
+    },
+
+    dismissals: {
+      async listKeys(deviceId) {
+        return [...(dismissals.get(deviceId) ?? [])];
+      },
+      async add(deviceId, key) {
+        const set = dismissals.get(deviceId) ?? new Set<string>();
+        set.add(key);
+        dismissals.set(deviceId, set);
       },
     },
   };
