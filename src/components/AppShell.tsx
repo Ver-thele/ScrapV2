@@ -1,0 +1,20 @@
+import { HeartIcon } from "./icons";
+import { NavLinks } from "./NavLinks";
+
+/** SPEC §10 셸: 데스크톱은 왼쪽 세로 내비, 640px 이하는 하단 탭바(CSS로 전환). */
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="shell">
+      <nav className="nav" aria-label="주요 메뉴">
+        <div className="nav__brand">
+          <span className="nav__brand-mark">
+            <HeartIcon size={18} />
+          </span>
+          스크랩
+        </div>
+        <NavLinks />
+      </nav>
+      <main className="main">{children}</main>
+    </div>
+  );
+}

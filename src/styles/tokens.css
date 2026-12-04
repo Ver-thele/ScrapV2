@@ -1,0 +1,52 @@
+/*
+ * 디자인 토큰(SPEC §10). 색·폰트·모양은 여기 변수만 쓴다. 컴포넌트에 hex 색을 쓰지 않는다.
+ * 시작값이며 바꿔도 된다(Two-way door).
+ */
+:root {
+  /* 면·글자 */
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --text: #191f28;
+  --sub: #6b7684;
+  --muted: #adb5bd;
+  --line: #e9ecef;
+
+  /* 포인트 */
+  --primary: #6c5ce7;
+  --primary-weak: #efedfd;
+  --on-primary: #ffffff;
+  --buy: #2f6bff;
+  --drop: #f04452;
+  --star: #ffb020;
+
+  /* 대분류 색(폴더 점·기본 그림) */
+  --cat-top: #6c5ce7;
+  --cat-bottom: #2f6bff;
+  --cat-outer: #00a37a;
+  --cat-dress: #e8579a;
+  --cat-shoes: #ff8a3d;
+  --cat-bag: #8d6e63;
+  --cat-acc: #ffb020;
+  --cat-etc: #868e96;
+
+  /* 모양 */
+  --radius-card: 20px;
+  --radius-btn: 999px;
+  --radius-input: 14px;
+  --shadow: 0 2px 12px rgba(25, 31, 40, 0.06);
+  --shadow-raised: 0 6px 24px rgba(25, 31, 40, 0.12);
+  --focus-ring: 0 0 0 3px var(--primary-weak), 0 0 0 5px var(--primary);
+
+  /* 폰트 */
+  --font-sans: var(--font-pretendard), "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
+    "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* 레이아웃 */
+  --nav-w: 220px;
+  --tabbar-h: 64px;
+  --composer-h: 64px;
+  --composer-max: 720px;
+  --content-max: 960px;
+  --touch: 44px;
+}
