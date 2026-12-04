@@ -50,3 +50,11 @@ export function CopyButton({ value, label = "복사" }: { value: string | (() =>
     </>
   );
 }
+
+/**
+ * 이어 쓰기 링크(/link#<코드>) 복사. 브라우저 주소가 필요해서 누른 순간에 만든다.
+ * 서버 컴포넌트는 함수를 클라이언트 컴포넌트에 넘길 수 없으므로, 코드(문자열)만 받아 여기서 함수를 만든다.
+ */
+export function CopyLinkButton({ code, label = "이어 쓰기 링크 복사" }: { code: string; label?: string }) {
+  return <CopyButton value={() => `${window.location.origin}/link#${code}`} label={label} />;
+}

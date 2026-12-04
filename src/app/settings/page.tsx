@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CopyButton } from "@/components/CopyButton";
+import { CopyButton, CopyLinkButton } from "@/components/CopyButton";
 import { LinkByCode } from "@/components/LinkDevice";
 import { extractorMode, getEnv } from "@/lib/env";
 import { TRASH_DAYS } from "@/lib/trash";
@@ -47,7 +47,7 @@ export default async function SettingsPage() {
           코드와 같으니 나에게만 보내 주세요.
         </p>
         <div className="code-row">
-          <CopyButton value={() => `${window.location.origin}/link#${code}`} label="이어 쓰기 링크 복사" />
+          <CopyLinkButton code={code} />
         </div>
         <hr className="card__divider" />
         <p className="card__desc">반대로, 다른 기기에서 쓰던 저장함을 이 기기로 가져오려면 그 기기의 코드를 붙여넣으세요.</p>

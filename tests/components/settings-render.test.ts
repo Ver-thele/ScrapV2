@@ -72,6 +72,25 @@ describe("§8.8 SET-1 설정 화면", () => {
   });
 });
 
+describe("서버 컴포넌트 경계", () => {
+  it("설정 페이지가 만든 요소 트리에는 함수 props가 없다(서버→클라이언트로 함수를 못 넘긴다)", async () => {
+    const { default: SettingsPage } = await import("@/app/settings/page");
+    const bad: string[] = [];
+    const walk = (node: unknown, path: string) => {
+      if (Array.isArray(node)) return node.forEach((n, i) => walk(n, `${path}[${i}]`));
+      if (!node || typeof node !== "object" || !("props" in node)) return;
+      const { type, props } = node as { type: unknown; props: Record<string, unknown> };
+      const name = typeof type === "string" ? type : ((type as { name?: string }).name ?? "?");
+      for (const [k, v] of Object.entries(props)) {
+        if (k === "children") walk(v, `${path}>${name}`);
+        else if (typeof v === "function") bad.push(`${name}.${k}`);
+      }
+    };
+    walk(await SettingsPage(), "Settings");
+    expect(bad).toEqual([]);
+  });
+});
+
 describe("§4 기기 코드는 설정 밖에서 보이지 않는다", () => {
   it("/link 화면은 코드를 그리지 않는다", async () => {
     const { default: LinkPage } = await import("@/app/link/page");
