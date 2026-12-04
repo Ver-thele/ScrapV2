@@ -71,3 +71,56 @@ npm run dev                    # http://localhost:3000
 | `src/styles/tokens.css` | 색·폰트·모양 토큰 |
 | `supabase/migrations/` | DB 스키마 |
 | `tests/` | vitest |
+
+## 6. 팀 협업 가이드
+
+팀원 3명(GitHub 개인 계정)이 한 저장소에서 작업해요.
+
+### 처음 시작하기
+1. 저장소 소유자가 GitHub 저장소 → Settings → Collaborators → Add people에서 팀원을 초대해요(Write 권한). 팀원은 메일이나 알림의 초대를 수락해요.
+2. 받아서 실행해요.
+   ```bash
+   git clone https://github.com/Ver-thele/ScrapV2.git
+   cd ScrapV2
+   npm install
+   copy .env.example .env.local     # macOS/Linux: cp
+   npm run dev
+   ```
+   `.env.example` 그대로면 `STORE=memory`와 mock 분석기로 돌아가요. 키 없이 바로 개발할 수 있어요.
+3. 작업 규칙은 [CLAUDE.md](CLAUDE.md)에 있어요. AI 도구로 작업한다면 `CLAUDE.md`와 `AGENTS.md`를 읽게 하세요.
+
+### 브랜치와 PR
+- `main`에 직접 push하지 않아요. 브랜치를 만들어 작업하고 PR을 올려요. 브랜치 이름은 `feat/…`, `fix/…`, `docs/…`처럼 짓고, 한 PR은 한 가지 일만 담아요.
+- PR을 올리기 전에 아래 세 가지를 통과시켜요.
+  ```bash
+  npm test
+  npm run typecheck
+  npm run build
+  ```
+- 다른 팀원 1명이 확인한 뒤에 합쳐요. 합치면 `main`에서 Vercel이 자동 배포해요.
+- 소유자는 GitHub → Settings → Branches → Add branch ruleset에서 `main`에 "Require a pull request before merging"(승인 1명)을 켜 두면 좋아요.
+- 작업을 시작하기 전에 `git pull`로 최신 `main`을 받아요. 같은 파일을 둘이 고치면 충돌이 나니 맡은 영역을 미리 나눠요.
+
+### 코드 규칙(요약)
+- DB·Storage 접근은 `src/server/repo/*`에서만 해요. 라우트나 컴포넌트에서 Supabase를 직접 부르지 않아요.
+- 날짜는 `src/lib/kst.ts`만 써요. 색·폰트·모양은 `src/styles/tokens.css` 변수만 써요.
+- 타입은 `src/domain/*`의 zod 스키마에서 가져와요. UI 문구는 한국어 해요체예요.
+- 테스트를 먼저 쓰고, 테스트 이름에 요구사항 ID를 넣어요(예: `TR-4 30일 지난 상품은 영구 삭제`).
+- 동작이 [docs/SPEC.md](docs/SPEC.md)와 달라져야 하면 먼저 팀에 알리고, 합의되면 SPEC도 같이 고쳐요.
+
+### 먼저 합의해야 하는 것(One-way door)
+아래는 한 번 배포되면 되돌리기 어려워서, 고치기 전에 팀원 모두의 동의를 받아요(SPEC §2).
+- DB 스키마(`supabase/migrations/`). 기존 파일은 고치지 말고 `0003_….sql`처럼 새 파일을 만들어요.
+- 기기 코드 방식과 쿠키 이름
+- `/api/ingest` 요청·응답 형식(배포된 단축어가 의존해요)
+- 공유 대상 경로 `/share`
+- 카테고리 분류표, 휴지통 보관 기간
+
+### 비밀값
+- 키는 `.env.local`과 Vercel 환경변수에만 둬요. 커밋·PR·이슈·채팅·스크린샷에 넣지 않아요. `.env*`는 `.gitignore`에 있어요(`.env.example` 제외).
+- `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`는 서버 코드에서만 써요.
+- 개발은 `STORE=memory`나 개인용 테스트 Supabase 프로젝트로 해요. 운영 `service_role` 키는 팀원에게 나눠 주지 않아요. 운영 DB를 직접 봐야 하면 Supabase와 Vercel 프로젝트에 멤버로 초대해요.
+- 키가 노출됐다면 바로 폐기하고 새로 발급해요.
+
+### 슬라이스가 끝났을 때
+[docs/CHECKLIST.md](docs/CHECKLIST.md)에 그 슬라이스의 손 확인 항목을 더하고, 배포된 주소에서 휴대폰으로 직접 확인해요.
