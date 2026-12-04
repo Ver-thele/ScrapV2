@@ -39,6 +39,17 @@ describe("env 검증", () => {
     expect(env.NEXT_PUBLIC_IOS_SHORTCUT_URL).toBeUndefined();
   });
 
+  it.each([
+    "https://example.supabase.co/rest/v1/",
+    "https://example.supabase.co/rest/v1",
+    "https://example.supabase.co/",
+    " https://example.supabase.co ",
+  ])("SUPABASE_URL에 경로가 붙어 있어도 프로젝트 주소만 쓴다 (%s)", (url) => {
+    expect(parseEnv({ STORE: "supabase", ...supa, SUPABASE_URL: url }).SUPABASE_URL).toBe(
+      "https://example.supabase.co",
+    );
+  });
+
   it("STORE=supabase + URL·키가 있으면 통과", () => {
     expect(parseEnv({ STORE: "supabase", ...supa }).STORE).toBe("supabase");
   });

@@ -6,13 +6,19 @@ import type { ExtractorMode } from "@/domain/device";
  * 서버 환경변수. 요청 시점에 검증한다(빌드 때 값이 없어도 된다).
  * 오류 문장에는 변수 이름만 넣고 값은 넣지 않는다.
  */
-const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+const blankToUndefined = (v: unknown) => {
+  if (typeof v !== "string") return v;
+  const t = v.trim();
+  return t === "" ? undefined : t;
+};
 const opt = <T extends z.ZodType>(schema: T) => z.preprocess(blankToUndefined, schema.optional());
 
 const EnvSchema = z
   .object({
     STORE: z.preprocess(blankToUndefined, z.enum(["memory", "supabase"]).default("supabase")),
-    SUPABASE_URL: opt(z.url()),
+    // 대시보드에서 ".../rest/v1/"까지 복사하는 일이 많아 프로젝트 주소(origin)만 남긴다.
+    // 경로가 남으면 supabase-js가 /rest/v1을 한 번 더 붙여 PGRST125가 난다.
+    SUPABASE_URL: opt(z.url().transform((u) => new URL(u).origin)),
     SUPABASE_SERVICE_ROLE_KEY: opt(z.string()),
     ANTHROPIC_API_KEY: opt(z.string()),
     EXTRACTOR: opt(z.enum(["mock", "real"])),
