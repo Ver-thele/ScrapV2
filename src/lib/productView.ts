@@ -53,6 +53,26 @@ export function mustBuyFolder(list: readonly Product[]): MustBuyFolder | null {
   return { count: items.length, covers: items.slice(0, FOLDER_COVERS).map((p) => ({ id: p.id, imageUrl: p.imageUrl })) };
 }
 
+/**
+ * SAV-4·SAV-6: 대분류 폴더 안에 보여 줄 상품. 휴지통은 뺀다.
+ * mustBuyOnly = "무조건 살 것 보기"(별 켠 상품만, 상태 무관), sub = 소분류 칩. 정렬은 sortForFolder.
+ */
+export function filterInFolder(
+  list: readonly Product[],
+  main: MainCategory,
+  opts: { sub: string | null; mustBuyOnly: boolean },
+): Product[] {
+  return sortForFolder(
+    list.filter(
+      (p) =>
+        p.deletedAt === null &&
+        p.category.main === main &&
+        (opts.sub === null || p.category.sub === opts.sub) &&
+        (!opts.mustBuyOnly || p.mustBuy),
+    ),
+  );
+}
+
 /** SAV-3: 맨 끝 "휴지통 (N)" 항목. 0개면 흐리게. */
 export function trashEntry(count: number): { label: string; dim: boolean } {
   return { label: `휴지통 (${count})`, dim: count === 0 };

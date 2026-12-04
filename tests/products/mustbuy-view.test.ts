@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Product } from "@/domain/product";
 import { isTrashExpired, TRASH_DAYS, trashCutoffIso, trashDaysLeft } from "@/lib/trash";
-import { folderFromParam, folderSummaries, mustBuyFolder, parseFolder, sortForFolder, trashEntry } from "@/lib/productView";
+import {
+  filterInFolder,
+  folderFromParam,
+  folderSummaries,
+  mustBuyFolder,
+  parseFolder,
+  sortForFolder,
+  trashEntry,
+} from "@/lib/productView";
 
 const base: Product = {
   id: "p",
@@ -113,5 +121,35 @@ describe("TR-3·TR-4 보관 기간 계산", () => {
     expect(trashDaysLeft(deletedAt, at(29 * DAY))).toBe(1);
     expect(trashDaysLeft(deletedAt, at(30 * DAY - 1))).toBe(1);
     expect(trashDaysLeft(deletedAt, at(31 * DAY))).toBe(1);
+  });
+});
+
+describe("SAV-6 폴더 안 '무조건 살 것 보기'", () => {
+  const list = [
+    p({ id: "a", category: { main: "상의", sub: "니트" }, mustBuy: true }),
+    p({ id: "b", category: { main: "상의", sub: "셔츠" }, mustBuy: true, status: "purchased" }),
+    p({ id: "c", category: { main: "상의", sub: "니트" } }),
+    p({ id: "d", category: { main: "하의", sub: "데님" }, mustBuy: true }),
+    p({ id: "e", category: { main: "상의", sub: "셔츠" }, mustBuy: true, deletedAt: "2026-12-02T00:00:00.000Z" }),
+  ];
+  const ids = (xs: Product[]) => xs.map((x) => x.id);
+
+  it("SAV-6 끄면 그 대분류의 휴지통 밖 상품이 모두(정렬: 무조건 살 것 → 결정 대기 → 최신순)", () => {
+    expect(ids(filterInFolder(list, "상의", { sub: null, mustBuyOnly: false }))).toEqual(["a", "b", "c"]);
+  });
+
+  it("SAV-6 켜면 그 폴더의 별 상품만 보인다(다른 폴더·휴지통은 제외, 결정한 별 상품은 포함)", () => {
+    expect(ids(filterInFolder(list, "상의", { sub: null, mustBuyOnly: true }))).toEqual(["a", "b"]);
+    expect(ids(filterInFolder(list, "하의", { sub: null, mustBuyOnly: true }))).toEqual(["d"]);
+  });
+
+  it("SAV-6 소분류 칩과 함께 적용된다", () => {
+    expect(ids(filterInFolder(list, "상의", { sub: "니트", mustBuyOnly: true }))).toEqual(["a"]);
+    expect(ids(filterInFolder(list, "상의", { sub: "셔츠", mustBuyOnly: true }))).toEqual(["b"]);
+    expect(ids(filterInFolder(list, "상의", { sub: "니트", mustBuyOnly: false }))).toEqual(["a", "c"]);
+  });
+
+  it("SAV-6 별 상품이 없으면 빈 목록", () => {
+    expect(filterInFolder(list, "아우터", { sub: null, mustBuyOnly: true })).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Product } from "@/domain/product";
 import { FolderGrid } from "@/components/FolderGrid";
+import { MustBuyFilter } from "@/components/MustBuyFilter";
 import { ProductCard } from "@/components/ProductCard";
 import { ToastProvider } from "@/components/Toast";
 import { TrashView } from "@/components/TrashView";
@@ -82,38 +83,53 @@ describe("SAV-2·SAV-3 저장함 폴더 목록", () => {
 });
 
 describe("MB-1·MB-2·CARD-6 상품 카드", () => {
-  it("CARD-6 [무조건 살 것] 버튼이 있고 꺼져 있으면 aria-pressed=false", () => {
+  const starBtn = (html: string) => html.match(/<button[^>]*product__star-btn[^>]*>/)?.[0] ?? "";
+
+  it("CARD-6 [무조건 살 것] 버튼은 사진 영역(오른쪽 위)에 있고 아래 도구 줄에는 없다", () => {
     const html = card(p({}));
-    expect(html).toMatch(/aria-pressed="false"[^>]*>[^<]*(<[^>]+>)*[^<]*무조건 살 것/);
+    expect(starBtn(html)).not.toBe("");
+    expect(html.indexOf("product__star-btn")).toBeLessThan(html.indexOf("product__body"));
+    expect(html.indexOf("product__star-btn")).toBeLessThan(html.indexOf("product__tools"));
+    const tools = html.slice(html.indexOf("product__tools"));
+    expect(tools).not.toContain("무조건 살 것");
   });
 
-  it("MB-2 켜져 있으면 별 배지와 메모를 보여 준다", () => {
-    const html = card(p({ mustBuy: true, mustBuyNote: "월급날 사기" }));
-    expect(html).toContain("product__star");
-    expect(html).toContain("월급날 사기");
-    expect(html).toMatch(/aria-pressed="true"/);
+  it("MB-1 꺼져 있으면 aria-pressed=false, 켜져 있으면 true + 켜진 모양(is-on)", () => {
+    expect(starBtn(card(p({ mustBuy: false })))).toContain('aria-pressed="false"');
+    expect(starBtn(card(p({ mustBuy: false })))).not.toContain("is-on");
+    const on = starBtn(card(p({ mustBuy: true })));
+    expect(on).toContain('aria-pressed="true"');
+    expect(on).toContain("is-on");
   });
 
-  it("MB-2 꺼져 있으면 별 배지도 메모 칸도 없다", () => {
-    const html = card(p({ mustBuy: false, mustBuyNote: null }));
-    expect(html).not.toContain("product__star");
-    expect(html).not.toContain("product__note");
-  });
-
-  it("MB-2 메모가 없는 별 상품은 메모 줄을 그리지 않는다", () => {
-    const html = card(p({ mustBuy: true, mustBuyNote: null }));
-    expect(html).toContain("product__star");
-    expect(html).not.toContain("product__note");
-  });
-
-  it("MB-2 메모에 들어 있는 태그는 글자로만 보인다(이스케이프)", () => {
-    const html = card(p({ mustBuy: true, mustBuyNote: "<img src=x onerror=alert(1)>" }));
-    expect(html).not.toContain("<img src=x");
-    expect(html).toContain("&lt;img");
+  it("MB-1 누르면 바로 토글: 메모 입력칸·메모 수정 버튼·메모 줄이 없다", () => {
+    for (const mustBuy of [false, true]) {
+      const html = card(p({ mustBuy, mustBuyNote: "예전에 저장된 메모" }));
+      expect(html).not.toContain("메모");
+      expect(html).not.toContain("예전에 저장된 메모");
+      expect(html).not.toContain("<input");
+      expect(html).not.toContain("product__note");
+    }
   });
 
   it("CARD-6 [삭제] 버튼은 그대로 있다", () => {
     expect(card(p({}))).toContain("삭제");
+  });
+});
+
+describe("SAV-6 '무조건 살 것 보기' 체크박스", () => {
+  const filter = (checked: boolean) =>
+    renderToStaticMarkup(createElement(MustBuyFilter, { checked, onChange: noop }));
+
+  it('SAV-6 "무조건 살 것 보기" 라벨이 붙은 체크박스', () => {
+    const html = filter(false);
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain("무조건 살 것 보기");
+    expect(html).not.toContain("checked");
+  });
+
+  it("SAV-6 켜진 상태", () => {
+    expect(filter(true)).toContain("checked");
   });
 });
 

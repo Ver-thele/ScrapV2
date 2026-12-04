@@ -61,9 +61,9 @@ export function deleteProduct(id: string): Promise<Product> {
   return request(`/api/products/${encodeURIComponent(id)}`, { method: "DELETE" }, (v) => ProductResponseSchema.parse(v).product);
 }
 
-/** MB-1: 켜기·끄기. 메모는 켤 때만(끄면 서버가 지운다). */
-export function setMustBuy(id: string, mustBuy: boolean, note?: string | null): Promise<Product> {
-  return patchProduct(id, mustBuy ? { mustBuy, mustBuyNote: note ?? null } : { mustBuy });
+/** MB-1: 켜기·끄기. */
+export function setMustBuy(id: string, mustBuy: boolean): Promise<Product> {
+  return patchProduct(id, { mustBuy });
 }
 
 /** TR-1 되돌리기 · TR-3 복원. */

@@ -1,5 +1,5 @@
 import type { DeviceCode } from "@/domain/device";
-import { MUST_BUY_NOTE_MAX, type Discount, type Product, type ProductNotice, type ProductStatus } from "@/domain/product";
+import type { Discount, Product, ProductNotice, ProductStatus } from "@/domain/product";
 import { endOfDayKst, isYmd, startOfDayKst, todayKst } from "@/lib/kst";
 import { trashCutoffIso } from "@/lib/trash";
 import { classify } from "@/server/extractor/classifier";
@@ -45,8 +45,6 @@ export interface ProductServiceDeps {
 
 export type AddResult = { product: Product; notice?: ProductNotice };
 
-export const MUST_BUY_NOTE_TOO_LONG = `메모는 ${MUST_BUY_NOTE_MAX}자까지 쓸 수 있어요.`;
-
 export interface ProductService {
   /** 휴지통을 뺀 상품. 조회할 때 30일 지난 휴지통 상품을 지연 정리한다(TR-4). */
   list(deviceId: DeviceCode): Promise<Product[]>;
@@ -55,8 +53,8 @@ export interface ProductService {
   setStatus(deviceId: DeviceCode, id: string, status: ProductStatus): Promise<Product>;
   refreshDiscount(deviceId: DeviceCode, id: string): Promise<Product>;
   setDiscountEnd(deviceId: DeviceCode, id: string, endsOn: string | null): Promise<Product>;
-  /** MB-1. on=false면 메모·켠 시각을 지운다. note를 빼면 메모 없음. */
-  setMustBuy(deviceId: DeviceCode, id: string, on: boolean, note?: string | null): Promise<Product>;
+  /** MB-1. 켜면 켠 시각을 남기고, 끄면 지운다. 메모 기능은 없다(예전 메모는 지운다). */
+  setMustBuy(deviceId: DeviceCode, id: string, on: boolean): Promise<Product>;
   /** TR-1 */
   moveToTrash(deviceId: DeviceCode, id: string): Promise<Product>;
   /** TR-3: 최근 삭제 순. */
@@ -241,17 +239,11 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
       return p;
     },
 
-    async setMustBuy(deviceId, id, on, note) {
-      let nextNote: string | null = null;
-      if (on) {
-        const trimmed = note?.trim() ?? "";
-        if (Array.from(trimmed).length > MUST_BUY_NOTE_MAX) throw new UserInputError(MUST_BUY_NOTE_TOO_LONG);
-        nextNote = trimmed === "" ? null : trimmed;
-      }
+    async setMustBuy(deviceId, id, on) {
       const current = await live(deviceId, id);
-      // 이미 켜져 있으면 처음 켠 시각을 유지한다(메모만 고치는 경우)
+      // 이미 켜져 있으면 처음 켠 시각을 유지한다
       const at = on ? (current.mustBuy && current.mustBuyAt ? current.mustBuyAt : now().toISOString()) : null;
-      const p = await repo.products.update(deviceId, id, { mustBuy: on, mustBuyNote: nextNote, mustBuyAt: at }, now());
+      const p = await repo.products.update(deviceId, id, { mustBuy: on, mustBuyNote: null, mustBuyAt: at }, now());
       if (!p) throw new NotFoundError();
       return p;
     },

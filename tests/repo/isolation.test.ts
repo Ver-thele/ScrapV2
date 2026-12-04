@@ -50,7 +50,7 @@ describe.each(impls)("기기 분리 (%s)", (_name, make) => {
     expect(await repo.products.purge(b, p.id)).toBeNull();
     expect((await repo.products.purgeTrash(b)).count).toBe(0);
     expect((await repo.products.purgeTrash(b, new Date(Date.now() + 1e9).toISOString())).count).toBe(0);
-    expect(await repo.products.update(b, p.id, { mustBuy: true, mustBuyNote: "x", mustBuyAt: new Date().toISOString() })).toBeNull();
+    expect(await repo.products.update(b, p.id, { mustBuy: true, mustBuyAt: new Date().toISOString() })).toBeNull();
 
     const still = await repo.products.get(a, p.id);
     expect(still?.deletedAt).not.toBeNull();

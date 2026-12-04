@@ -65,7 +65,7 @@ products
   discount_fetched_at timestamptz not null
   status text not null default 'saved'   -- 'saved' | 'purchased' | 'dropped'
   must_buy boolean not null default false
-  must_buy_note text
+  must_buy_note text             -- 쓰지 않음(예약). 메모 기능은 뺐다. 스키마는 one-way door라 컬럼은 남기고 항상 null
   must_buy_at timestamptz
   deleted_at timestamptz         -- not null이면 휴지통
   created_at timestamptz not null default now()
@@ -142,16 +142,17 @@ analysis_log                     -- 분석 횟수 제한
 - SAV-3 맨 끝에 "휴지통 (N)" 항목을 보여 준다. 0개면 흐리게.
 - SAV-4 폴더 안: 소분류 칩(2개 이상일 때), 정렬 = 무조건 살 것 → 결정 대기 → 최신순. 폴더가 비면 저장함으로 돌아간다.
 - SAV-5 아무것도 없으면 "아직 담은 상품이 없어요. 아래 입력창에 상품 링크나 스크린샷을 넣어 보세요"와 입력창을 가리키는 표시를 보여 준다. 데스크톱에서는 입력창에 자동 포커스.
+- SAV-6 대분류 폴더 안 화면 오른쪽 위에 "무조건 살 것 보기" 체크박스를 둔다. 켜면 그 폴더 안에서 별을 켠 상품만 보인다(상태 무관, 소분류 칩과 함께 적용). 켠 상품이 없으면 "이 폴더에는 무조건 살 것이 없어요"를 보여 준다(저장함으로 돌아가지 않는다). 폴더를 나가면 꺼진다. "무조건 살 것" 폴더 안에는 두지 않는다.
 ### 8.2 상품 카드
 - CARD-1 사진(링크 상품은 누르면 원래 페이지를 새 탭으로), 브랜드, 이름, 가격(할인가 + 정가 취소선), 소분류. 사진이 없으면 대분류 색의 기본 그림.
 - CARD-2 할인 배지: 종료일이 있으면 "할인 N일 후 종료" / "할인 오늘 종료"(2일 이하 강조). 할인 중인데 종료일이 없으면 "할인 중 · 종료일 미정". 일수는 KST 달력 기준.
 - CARD-3 결정 대기면 [샀어요] [포기했어요], 결정했으면 상태 + [되돌리기].
 - CARD-4 할인 새로고침은 링크 상품만. 스크린샷 상품은 버튼을 흐리게 두고, 누르면 모델 호출하지 않고 "링크로 담은 상품만 할인 새로고침이 가능해요".
 - CARD-5 종료일 입력·수정·미정으로: 할인 중인 결정 대기 상품만, 오늘 이후 날짜만, 그날 23:59:59 KST로 저장. 새로고침 결과에 종료일이 없으면 직접 넣은 미래 종료일을 유지한다.
-- CARD-6 [무조건 살 것] 토글(§8.3)과 [삭제](§8.4).
+- CARD-6 사진 오른쪽 위의 [무조건 살 것] 토글(§8.3)과 [삭제](§8.4).
 ### 8.3 무조건 살 것
-- MB-1 카드의 무조건 살 것 버튼을 누르면 켜고 끈다. 켤 때 한 줄 메모(선택, 40자, 예: "월급날 사기")를 받을 수 있다. 끄면 메모를 지운다. must_buy_at에 켠 시각을 남긴다.
-- MB-2 무조건 살 것 상품은 카드에 별 배지와 메모를 보여 주고, 저장함·추천·정리 카드에서 먼저 정렬한다.
+- MB-1 카드 사진 오른쪽 위의 [무조건 살 것] 버튼을 누르면 바로 켜고 끈다(메모·입력 단계 없음). must_buy_at에 켠 시각을 남기고, 끄면 지운다.
+- MB-2 무조건 살 것 상품은 그 버튼이 노랗게 채워진 별로 보이고(별 배지를 겸한다), 저장함·추천·정리 카드에서 먼저 정렬한다.
 - MB-3 결정 대기인 무조건 살 것 상품이 다음 상태면 "무조건 살 것 알림"을 만든다(위가 우선): (a) 할인 종료까지 3일 이하(MUST_BUY_ENDING_DAYS = 3) (b) 할인 중(종료일 미정 포함).
 - MB-4 알림 키 = mustbuy:<상품 id>:<a|b>:<종료일 YYYY-MM-DD 또는 none>. [확인]을 누르면 alert_dismissals에 저장하고, 이유나 종료일이 바뀌면 다시 뜬다.
 - MB-5 샀어요·포기·삭제되면 그 상품의 알림은 사라진다(조회할 때 계산하므로 자동).
@@ -184,7 +185,7 @@ analysis_log                     -- 분석 횟수 제한
 - POST /api/link {code} → 쿠키 교체(형식 검사, 없는 코드면 404)
 - GET /api/products?folder=<대분류 | mustbuy>&sub=<소분류>
 - POST /api/products  JSON {url} | multipart file → 201 {product, notice?: 'restored' | 'duplicate'}
-- PATCH /api/products/:id  {status} | {refreshDiscount: true} | {discountEndsOn: 'YYYY-MM-DD' | null} | {mustBuy: boolean, mustBuyNote?: string | null}
+- PATCH /api/products/:id  {status} | {refreshDiscount: true} | {discountEndsOn: 'YYYY-MM-DD' | null} | {mustBuy: boolean}
 - DELETE /api/products/:id → 휴지통으로
 - GET /api/trash · POST /api/trash/:id/restore · DELETE /api/trash/:id · DELETE /api/trash
 - GET /api/alerts → {mustBuy: {active[], waiting[]}, schedule[], badge: {alerts, cards}}
@@ -217,7 +218,7 @@ analysis_log                     -- 분석 횟수 제한
 ## 12. 슬라이스
 - S0 뼈대 + 첫 배포: 스키마 전부, 기기 코드, 셸·토큰, /api/me, /settings 기본
 - S1 담기 → 저장함: 분석기 이식, 저장함·카드와 하단 입력창(§7.1·§8.1·§8.2, 삭제는 휴지통으로 옮기기까지만), 썸네일, 횟수 제한
-- S2 무조건 살 것 + 휴지통: §8.3의 MB-1·MB-2, §8.4 전부, SAV-2·SAV-3
+- S2 무조건 살 것 + 휴지통: §8.3의 MB-1·MB-2, §8.4 전부, SAV-2·SAV-3·SAV-6
 - S3 알림 + 정리 카드: §8.3의 MB-3~MB-6, §8.5, §8.6, §8.7
 - S4 휴대폰 공유 + 기기 연결: §7.2, §7.3, §4 이어 쓰기, §8.8, docs/IOS_SHORTCUT.md
 - S5 다듬기 + 최종 확인: 360px·1280px 점검, 빈·로딩·오류 상태, 토큰 밖 색 정리, CHECKLIST 전체

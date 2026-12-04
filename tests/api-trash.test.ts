@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProductListResponseSchema, ProductResponseSchema } from "@/domain/product";
 
-/** S2: PATCH {mustBuy, mustBuyNote}(MB-1)와 /api/trash*(TR-1~TR-5), 기기 분리. */
+/** S2: PATCH {mustBuy}(MB-1)와 /api/trash*(TR-1~TR-5), 기기 분리. */
 
 let cookieValue: string | undefined;
 
@@ -62,45 +62,27 @@ async function trashIt(id: string) {
   return one.DELETE(plain("DELETE"), ctx(id));
 }
 
-describe("MB-1 PATCH {mustBuy, mustBuyNote}", () => {
-  it("MB-1 켜면 별·메모·켠 시각이 응답에 있다", async () => {
+describe("MB-1 PATCH {mustBuy}", () => {
+  it("MB-1 켜면 별과 켠 시각이 응답에 있고, 끄면 지워진다", async () => {
     const { one } = await routes();
     const { body } = await addLink();
-    const res = await one.PATCH(jsonReq("PATCH", { mustBuy: true, mustBuyNote: "월급날 사기" }), ctx(body.product.id));
+    const id = body.product.id as string;
+    const res = await one.PATCH(jsonReq("PATCH", { mustBuy: true }), ctx(id));
     expect(res.status).toBe(200);
-    const { product } = ProductResponseSchema.parse(await res.json());
-    expect(product).toMatchObject({ mustBuy: true, mustBuyNote: "월급날 사기" });
-    expect(product.mustBuyAt).not.toBeNull();
+    const on = ProductResponseSchema.parse(await res.json()).product;
+    expect(on).toMatchObject({ mustBuy: true, mustBuyNote: null });
+    expect(on.mustBuyAt).not.toBeNull();
+    const off = ProductResponseSchema.parse(await (await one.PATCH(jsonReq("PATCH", { mustBuy: false }), ctx(id))).json()).product;
+    expect(off).toMatchObject({ mustBuy: false, mustBuyNote: null, mustBuyAt: null });
   });
 
-  it("MB-1 메모 없이 켜도 되고, 끄면 메모와 켠 시각이 지워진다", async () => {
+  it("MB-1 본문 형식이 틀리면 400(불리언이 아님, 메모 같은 모르는 키, 다른 키 섞임)", async () => {
     const { one } = await routes();
     const { body } = await addLink();
-    const on = ProductResponseSchema.parse(await (await one.PATCH(jsonReq("PATCH", { mustBuy: true }), ctx(body.product.id))).json());
-    expect(on.product).toMatchObject({ mustBuy: true, mustBuyNote: null });
-    await one.PATCH(jsonReq("PATCH", { mustBuy: true, mustBuyNote: "메모" }), ctx(body.product.id));
-    const off = ProductResponseSchema.parse(
-      await (await one.PATCH(jsonReq("PATCH", { mustBuy: false, mustBuyNote: null }), ctx(body.product.id))).json(),
-    );
-    expect(off.product).toMatchObject({ mustBuy: false, mustBuyNote: null, mustBuyAt: null });
-  });
-
-  it("MB-1 메모가 40자를 넘으면 400과 한국어 문장, 상품은 그대로", async () => {
-    const { one } = await routes();
-    const { body } = await addLink();
-    const res = await one.PATCH(jsonReq("PATCH", { mustBuy: true, mustBuyNote: "가".repeat(41) }), ctx(body.product.id));
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("메모는 40자까지 쓸 수 있어요.");
-    const after = await (await (await routes()).list.GET(new Request("http://localhost/api/products"))).json();
-    expect(after.products[0].mustBuy).toBe(false);
-  });
-
-  it("MB-1 본문 형식이 틀리면 400(mustBuy가 불리언이 아님, 모르는 키 섞임)", async () => {
-    const { one } = await routes();
-    const { body } = await addLink();
-    expect((await one.PATCH(jsonReq("PATCH", { mustBuy: "yes" }), ctx(body.product.id))).status).toBe(400);
-    expect((await one.PATCH(jsonReq("PATCH", { mustBuy: true, status: "purchased" }), ctx(body.product.id))).status).toBe(400);
-    expect((await one.PATCH(jsonReq("PATCH", { mustBuy: true, mustBuyNote: 5 }), ctx(body.product.id))).status).toBe(400);
+    const id = body.product.id as string;
+    expect((await one.PATCH(jsonReq("PATCH", { mustBuy: "yes" }), ctx(id))).status).toBe(400);
+    expect((await one.PATCH(jsonReq("PATCH", { mustBuy: true, mustBuyNote: "메모" }), ctx(id))).status).toBe(400);
+    expect((await one.PATCH(jsonReq("PATCH", { mustBuy: true, status: "purchased" }), ctx(id))).status).toBe(400);
   });
 
   it("MB-1 GET ?folder=mustbuy는 결정 대기 + 별 켠 상품만 맨 위부터", async () => {
@@ -147,16 +129,16 @@ describe("TR GET·POST·DELETE /api/trash*", () => {
     expect(live.products).toEqual([]);
   });
 
-  it("TR-1 되돌리기 = POST /api/trash/:id/restore → 상품이 돌아온다(별·메모 그대로)", async () => {
+  it("TR-1 되돌리기 = POST /api/trash/:id/restore → 상품이 돌아온다(별 그대로)", async () => {
     const { one, restore, list } = await routes();
     const { body } = await addLink();
     const id = body.product.id as string;
-    await one.PATCH(jsonReq("PATCH", { mustBuy: true, mustBuyNote: "꼭" }), ctx(id));
+    await one.PATCH(jsonReq("PATCH", { mustBuy: true }), ctx(id));
     await trashIt(id);
     const res = await restore.POST(plain("POST"), ctx(id));
     expect(res.status).toBe(200);
     const { product } = ProductResponseSchema.parse(await res.json());
-    expect(product).toMatchObject({ id, deletedAt: null, mustBuy: true, mustBuyNote: "꼭" });
+    expect(product).toMatchObject({ id, deletedAt: null, mustBuy: true });
     const live = ProductListResponseSchema.parse(await (await list.GET(new Request("http://localhost/api/products"))).json());
     expect(live.products.map((p) => p.id)).toEqual([id]);
   });

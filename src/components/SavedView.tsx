@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AddProductResponse, Folder, MainCategory, Product } from "@/domain/product";
 import { fetchProducts, restoreProduct } from "@/lib/clientApi";
 import {
+  filterInFolder,
   folderHref,
   folderSummaries,
   MUST_BUY_LABEL,
@@ -16,6 +17,7 @@ import {
 import { UNDO_MS } from "@/lib/trash";
 import { Composer, type ComposerHandle } from "./Composer";
 import { FolderGrid } from "./FolderGrid";
+import { MustBuyFilter } from "./MustBuyFilter";
 import { ArrowDownIcon, ChevronLeftIcon, HeartIcon } from "./icons";
 import { ProductCard } from "./ProductCard";
 import { useToast } from "./Toast";
@@ -41,6 +43,7 @@ export function SavedView(props: {
   const [trashCount, setTrashCount] = useState(props.trashCount);
   const [highlight, setHighlight] = useState<Highlight>(null);
   const [sub, setSub] = useState<string | null>(null);
+  const [mustBuyOnly, setMustBuyOnly] = useState(false); // SAV-6
   const [dragging, setDragging] = useState(false);
   const [wantFocus, setWantFocus] = useState(false);
   const composer = useRef<ComposerHandle>(null);
@@ -62,7 +65,10 @@ export function SavedView(props: {
     setTrashCount(props.trashCount);
   }, [props.trashCount]);
 
-  useEffect(() => setSub(null), [folder]);
+  useEffect(() => {
+    setSub(null);
+    setMustBuyOnly(false); // 폴더를 나가면 꺼진다(SAV-6)
+  }, [folder]);
 
   // 강조는 잠깐만
   useEffect(() => {
@@ -78,7 +84,7 @@ export function SavedView(props: {
     if (!folder) return [];
     // SAV-2: 무조건 살 것 폴더 = 카테고리 무관, 결정 대기인 별 상품
     if (folder === "mustbuy") return sortForFolder(products.filter((p) => p.mustBuy && p.status === "saved"));
-    return sortForFolder(products.filter((p) => p.category.main === folder));
+    return filterInFolder(products, folder, { sub: null, mustBuyOnly: false });
   }, [products, folder]);
   const folders = useMemo(() => folderSummaries(products), [products]);
   const mustBuy = useMemo(() => mustBuyFolder(products), [products]);
@@ -184,7 +190,8 @@ export function SavedView(props: {
   const onMessage = useCallback((text: string) => show({ text, error: true }), [show]);
 
   const subs = folder && folder !== "mustbuy" ? subcategoriesOf(folder, inFolder) : [];
-  const shown = sub ? inFolder.filter((p) => p.category.sub === sub) : inFolder;
+  // SAV-4·SAV-6: 소분류 칩과 "무조건 살 것 보기"를 함께 적용
+  const shown = folder && folder !== "mustbuy" ? filterInFolder(products, folder, { sub, mustBuyOnly }) : inFolder;
   const pending = inFolder.filter((p) => p.status === "saved").length;
 
   return (
@@ -200,6 +207,11 @@ export function SavedView(props: {
             <p className="page__count">
               {isMustBuyFolder ? `${inFolder.length}개` : `${inFolder.length}개 · 결정 대기 ${pending}개`}
             </p>
+            {isMustBuyFolder ? null : (
+              <div className="page__head-end">
+                <MustBuyFilter checked={mustBuyOnly} onChange={setMustBuyOnly} />
+              </div>
+            )}
           </div>
           {subs.length >= 2 ? (
             <div className="chips" role="group" aria-label="소분류">
@@ -212,6 +224,11 @@ export function SavedView(props: {
                 </button>
               ))}
             </div>
+          ) : null}
+          {mustBuyOnly && shown.length === 0 ? (
+            <section className="card empty" aria-live="polite">
+              <p className="empty__text">이 폴더에는 무조건 살 것이 없어요</p>
+            </section>
           ) : null}
           <div className="product-grid">
             {shown.map((p) => (

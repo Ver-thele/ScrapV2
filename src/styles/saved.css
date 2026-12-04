@@ -687,58 +687,71 @@
 }
 
 /* ── 무조건 살 것(MB-1·MB-2, SAV-2) ─────────────────────── */
-.product__star {
+/* 사진 오른쪽 위의 [무조건 살 것] 토글(MB-1·MB-2). 링크 사진(<a>) 바깥 형제라 위치만 겹친다 */
+.product__top {
+  position: relative;
+}
+
+.product__star-btn {
   position: absolute;
   top: 8px;
-  left: 8px;
+  right: 8px;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 9px 3px 7px;
+  min-height: 32px;
+  padding: 0 11px 0 9px;
+  border: 0;
   border-radius: var(--radius-btn);
-  background: var(--star);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
   box-shadow: var(--shadow);
-  color: var(--text);
+  color: var(--sub);
   font-size: 12px;
   font-weight: 800;
+  cursor: pointer;
 }
 
-.product__note {
-  margin: 6px 0 0;
-  padding: 6px 10px;
-  border-radius: var(--radius-input);
-  background: var(--primary-weak);
-  color: var(--primary);
-  font-size: 13px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+/* 터치 영역을 44px로 넓힌다 */
+.product__star-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
 }
 
-.tool-btn--star.is-on {
+.product__star-btn.is-on {
+  background: var(--star);
   color: var(--text);
-  background: color-mix(in srgb, var(--star) 28%, var(--surface));
 }
 
-.product__star-edit {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 10px 14px 0;
+.product__star-btn:disabled {
+  cursor: progress;
 }
 
-.text-input {
-  width: 100%;
+/* 폴더 안 오른쪽 위 "무조건 살 것 보기"(SAV-6) */
+.page__head-end {
+  margin-left: auto;
+  align-self: center;
+}
+
+.mustbuy-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: var(--touch);
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-input);
-  background: var(--bg);
-  /* 16px 미만이면 iOS가 확대한다 */
-  font-size: 16px;
+  padding: 0 4px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.text-input::placeholder {
-  color: var(--muted);
+.mustbuy-filter input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
 }
 
 .folder--star {
@@ -861,9 +874,5 @@
 @media (max-width: 640px) {
   .trash-list {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .product__star-edit {
-    margin: 8px 10px 0;
   }
 }

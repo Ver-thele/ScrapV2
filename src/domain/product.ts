@@ -66,9 +66,6 @@ export const DiscountSchema = z.object({
 });
 export type Discount = z.infer<typeof DiscountSchema>;
 
-/** MB-1 메모 최대 글자 수(Two-way door). DB check(products_must_buy_note_check)와 같은 값. */
-export const MUST_BUY_NOTE_MAX = 40;
-
 export const ProductSchema = z.object({
   id: z.string().min(1),
   source: SourceSchema,
@@ -88,10 +85,8 @@ export const ProductSchema = z.object({
   discount: DiscountSchema,
   status: StatusSchema,
   mustBuy: z.boolean(),
-  mustBuyNote: z
-    .string()
-    .refine((v) => Array.from(v).length <= MUST_BUY_NOTE_MAX, { message: "메모가 너무 길어요" })
-    .nullable(),
+  /** 쓰지 않음(SPEC §5): 메모 기능은 뺐고 컬럼만 남겼다. 항상 null. */
+  mustBuyNote: z.string().nullable(),
   mustBuyAt: z.iso.datetime({ offset: true }).nullable(),
   /** not null이면 휴지통 */
   deletedAt: z.iso.datetime({ offset: true }).nullable(),
@@ -147,12 +142,12 @@ export type ProductListResponse = z.infer<typeof ProductListResponseSchema>;
 export const ProductResponseSchema = z.object({ product: ProductSchema });
 export type ProductResponse = z.infer<typeof ProductResponseSchema>;
 
-/** PATCH /api/products/:id (SPEC §9). mustBuyNote를 빼면 메모 없음. 끄면 메모는 지워진다(MB-1). */
+/** PATCH /api/products/:id (SPEC §9). */
 export const ProductPatchSchema = z.union([
   z.object({ status: StatusSchema }).strict(),
   z.object({ refreshDiscount: z.literal(true) }).strict(),
   z.object({ discountEndsOn: z.string().nullable() }).strict(),
-  z.object({ mustBuy: z.boolean(), mustBuyNote: z.string().nullable().optional() }).strict(),
+  z.object({ mustBuy: z.boolean() }).strict(),
 ]);
 export type ProductPatch = z.infer<typeof ProductPatchSchema>;
 

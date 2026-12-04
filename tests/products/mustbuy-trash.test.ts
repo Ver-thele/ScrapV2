@@ -8,8 +8,7 @@ import {
   createProductService,
   LimitExceededError,
   NotFoundError,
-  UserInputError,
-  type ProductService,
+    type ProductService,
 } from "@/server/products/service";
 import { createMemoryRepo } from "@/server/repo/memory";
 import type { Repo } from "@/server/repo/types";
@@ -68,52 +67,33 @@ beforeEach(async () => {
 });
 
 describe("MB-1 무조건 살 것", () => {
-  it("MB-1 켜면 메모와 켠 시각(must_buy_at)이 남는다", async () => {
+  it("MB-1 켜면 별과 켠 시각(must_buy_at)이 남는다", async () => {
     const { product } = await add("mb1");
-    const on = await service.setMustBuy(device, product.id, true, "월급날 사기");
-    expect(on).toMatchObject({ mustBuy: true, mustBuyNote: "월급날 사기", mustBuyAt: now.toISOString() });
+    const on = await service.setMustBuy(device, product.id, true);
+    expect(on).toMatchObject({ mustBuy: true, mustBuyAt: now.toISOString() });
     expect(ProductSchema.parse(on)).toEqual(on);
     expect(await repo.products.get(device, product.id)).toEqual(on);
   });
 
-  it("MB-1 메모는 선택이다: 없거나 공백뿐이면 메모 없음, 앞뒤 공백은 지운다", async () => {
-    const { product } = await add("mb1b");
-    expect((await service.setMustBuy(device, product.id, true)).mustBuyNote).toBeNull();
-    expect((await service.setMustBuy(device, product.id, true, "   ")).mustBuyNote).toBeNull();
-    expect((await service.setMustBuy(device, product.id, true, null)).mustBuyNote).toBeNull();
-    expect((await service.setMustBuy(device, product.id, true, "  월급날  ")).mustBuyNote).toBe("월급날");
-  });
-
-  it("MB-1 끄면 메모와 켠 시각을 지운다(같이 온 메모는 무시)", async () => {
+  it("MB-1 끄면 켠 시각을 지운다", async () => {
     const { product } = await add("mb1c");
-    await service.setMustBuy(device, product.id, true, "월급날 사기");
-    const off = await service.setMustBuy(device, product.id, false, "무시되는 메모");
-    expect(off).toMatchObject({ mustBuy: false, mustBuyNote: null, mustBuyAt: null });
+    await service.setMustBuy(device, product.id, true);
+    expect(await service.setMustBuy(device, product.id, false)).toMatchObject({ mustBuy: false, mustBuyAt: null });
   });
 
-  it("MB-1 메모는 40자까지: 40자는 되고 41자는 거절(한글·이모지도 글자 수로 센다)", async () => {
-    const { product } = await add("mb1d");
-    const forty = "가".repeat(40);
-    expect((await service.setMustBuy(device, product.id, true, forty)).mustBuyNote).toBe(forty);
-    await expect(service.setMustBuy(device, product.id, true, "가".repeat(41))).rejects.toBeInstanceOf(UserInputError);
-    const emoji = "😀".repeat(40); // UTF-16으로는 80칸이지만 40자
-    expect((await service.setMustBuy(device, product.id, true, emoji)).mustBuyNote).toBe(emoji);
-    await expect(service.setMustBuy(device, product.id, true, "😀".repeat(41))).rejects.toBeInstanceOf(UserInputError);
+  it("MB-1 메모 기능은 없다: 켜고 꺼도 must_buy_note는 항상 null(예전에 남은 메모도 지운다)", async () => {
+    const { product } = await add("mb1n");
+    await repo.products.update(device, product.id, { mustBuy: true, mustBuyNote: "예전 메모", mustBuyAt: now.toISOString() });
+    expect((await service.setMustBuy(device, product.id, true)).mustBuyNote).toBeNull();
+    expect((await service.setMustBuy(device, product.id, false)).mustBuyNote).toBeNull();
   });
 
-  it("MB-1 거절된 메모는 기존 값을 바꾸지 않는다", async () => {
-    const { product } = await add("mb1d2");
-    await service.setMustBuy(device, product.id, true, "처음");
-    await expect(service.setMustBuy(device, product.id, true, "가".repeat(41))).rejects.toBeInstanceOf(UserInputError);
-    expect((await repo.products.get(device, product.id))?.mustBuyNote).toBe("처음");
-  });
-
-  it("MB-1 이미 켜진 상품의 메모만 고쳐도 켠 시각은 처음 그대로", async () => {
+  it("MB-1 이미 켜진 상품을 또 켜도 켠 시각은 처음 그대로", async () => {
     const { product } = await add("mb1e");
-    await service.setMustBuy(device, product.id, true, "처음");
+    await service.setMustBuy(device, product.id, true);
     const first = now.toISOString();
     now = new Date(now.getTime() + DAY);
-    expect(await service.setMustBuy(device, product.id, true, "고침")).toMatchObject({ mustBuyNote: "고침", mustBuyAt: first });
+    expect((await service.setMustBuy(device, product.id, true)).mustBuyAt).toBe(first);
   });
 
   it("MB-1 껐다 다시 켜면 켠 시각이 새로 찍힌다", async () => {
@@ -149,12 +129,12 @@ describe("MB-1 무조건 살 것", () => {
 describe("TR-1·TR-2·TR-6 삭제와 휴지통", () => {
   it("TR-1 삭제는 deleted_at = 지금으로 휴지통에 옮기고, 되돌리기(복원)하면 값이 그대로 돌아온다", async () => {
     const { product } = await add("tr1");
-    await service.setMustBuy(device, product.id, true, "메모");
+    await service.setMustBuy(device, product.id, true);
     const trashed = await service.moveToTrash(device, product.id);
     expect(trashed.deletedAt).toBe(now.toISOString());
     expect(await service.trashCount(device)).toBe(1);
     const back = await service.restoreFromTrash(device, product.id);
-    expect(back).toMatchObject({ deletedAt: null, mustBuy: true, mustBuyNote: "메모", status: "saved" });
+    expect(back).toMatchObject({ deletedAt: null, mustBuy: true, status: "saved" });
     expect(await service.list(device)).toHaveLength(1);
     expect(await service.trashCount(device)).toBe(0);
   });
@@ -352,13 +332,13 @@ describe("TR-5 복원·중복 안내", () => {
   it("TR-5 휴지통의 같은 링크는 분석 없이 복원하고 무조건 살 것·상태가 그대로다", async () => {
     const url = link("tr5keep");
     const first = await service.addFromLink(device, url);
-    await service.setMustBuy(device, first.product.id, true, "꼭");
+    await service.setMustBuy(device, first.product.id, true);
     await service.setStatus(device, first.product.id, "purchased");
     await service.moveToTrash(device, first.product.id);
     const logged = await repo.analysis.countSince(device, "2000-01-01T00:00:00.000Z");
     const again = await service.addFromLink(device, url);
     expect(again.notice).toBe("restored");
-    expect(again.product).toMatchObject({ id: first.product.id, mustBuy: true, mustBuyNote: "꼭", status: "purchased", deletedAt: null });
+    expect(again.product).toMatchObject({ id: first.product.id, mustBuy: true, status: "purchased", deletedAt: null });
     expect(linkCalls).toEqual([url]);
     expect(await repo.analysis.countSince(device, "2000-01-01T00:00:00.000Z")).toBe(logged);
   });

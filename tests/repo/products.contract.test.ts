@@ -120,15 +120,15 @@ describe.each(impls)("repo 계약: products (%s)", (_name, make) => {
     expect(back?.deletedAt).toBeNull();
   });
 
-  it("MB-1 무조건 살 것 필드를 켜고 끈다(메모·켠 시각)", async () => {
+  it("MB-1 무조건 살 것 필드를 켜고 끈다(켠 시각)", async () => {
     const repo = make();
     const d = await device(repo);
     const p = await repo.products.insert(d, newProduct());
     const at = "2026-12-04T03:00:00.000Z";
-    const on = await repo.products.update(d, p.id, { mustBuy: true, mustBuyNote: "월급날 사기", mustBuyAt: at });
-    expect(on).toMatchObject({ mustBuy: true, mustBuyNote: "월급날 사기", mustBuyAt: at });
+    const on = await repo.products.update(d, p.id, { mustBuy: true, mustBuyAt: at });
+    expect(on).toMatchObject({ mustBuy: true, mustBuyAt: at });
     expect(ProductSchema.parse(on)).toEqual(on);
-    const off = await repo.products.update(d, p.id, { mustBuy: false, mustBuyNote: null, mustBuyAt: null });
+    const off = await repo.products.update(d, p.id, { mustBuy: false, mustBuyAt: null });
     expect(off).toMatchObject({ mustBuy: false, mustBuyNote: null, mustBuyAt: null });
     expect(await repo.products.get(d, p.id)).toEqual(off);
   });
