@@ -2,16 +2,18 @@
 
 import { useState } from "react";
 import type { Product, ProductPatch } from "@/domain/product";
-import { deleteProduct, patchProduct } from "@/lib/clientApi";
+import { MUST_BUY_NOTE_MAX } from "@/domain/product";
+import { deleteProduct, patchProduct, setMustBuy } from "@/lib/clientApi";
 import { todayKst, toKstYmd } from "@/lib/kst";
 import { categoryColor, currentPrice, discountBadge, won } from "@/lib/productView";
-import { CalendarIcon, HangerIcon, RefreshIcon, TrashIcon } from "./icons";
+import { CalendarIcon, HangerIcon, RefreshIcon, StarIcon, TrashIcon } from "./icons";
 
 export const SCREENSHOT_REFRESH_HINT = "링크로 담은 상품만 할인 새로고침이 가능해요";
 
 /**
  * SPEC §8.2 상품 카드. CARD-1 사진·브랜드·이름·가격·소분류, CARD-2 할인 배지, CARD-3 결정,
- * CARD-4 할인 새로고침, CARD-5 종료일. 무조건 살 것(CARD-6)은 S2.
+ * CARD-4 할인 새로고침, CARD-5 종료일, CARD-6 무조건 살 것 토글(MB-1·MB-2)과 삭제(TR-1: 확인창 없이 휴지통으로,
+ * 5초 되돌리기는 onDeleted를 받는 화면이 맡는다).
  */
 export function ProductCard(props: {
   product: Product;
@@ -21,9 +23,11 @@ export function ProductCard(props: {
   onMessage: (text: string) => void;
 }) {
   const { product: p, highlight, onChanged, onDeleted, onMessage } = props;
-  const [busy, setBusy] = useState<null | "status" | "refresh" | "end" | "delete">(null);
+  const [busy, setBusy] = useState<null | "status" | "refresh" | "end" | "delete" | "star">(null);
   const [editing, setEditing] = useState(false);
   const [endsOn, setEndsOn] = useState("");
+  const [starEditing, setStarEditing] = useState(false);
+  const [note, setNote] = useState("");
 
   const badge = discountBadge(p);
   const canSetEnd = p.status === "saved" && p.discount.isOnSale;
@@ -57,6 +61,12 @@ export function ProductCard(props: {
           <HangerIcon size={36} />
         </span>
       )}
+      {p.mustBuy ? (
+        <span className="product__star">
+          <StarIcon size={14} filled />
+          무조건 살 것
+        </span>
+      ) : null}
       {badge ? <span className={"product__badge" + (badge.urgent ? " product__badge--urgent" : "")}>{badge.text}</span> : null}
     </>
   );
@@ -87,6 +97,7 @@ export function ProductCard(props: {
           ) : null}
         </p>
         <p className="product__meta">{p.category.sub}</p>
+        {p.mustBuy && p.mustBuyNote ? <p className="product__note">{p.mustBuyNote}</p> : null}
       </div>
 
       {p.status === "saved" ? (
@@ -146,6 +157,41 @@ export function ProductCard(props: {
         </div>
       ) : null}
 
+      {starEditing ? (
+        <form
+          className="product__star-edit"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run("star", async () => {
+              onChanged(await setMustBuy(p.id, true, note.trim() === "" ? null : note.trim()));
+              setStarEditing(false);
+            });
+          }}
+        >
+          <label className="visually-hidden" htmlFor={`note-${p.id}`}>
+            무조건 살 것 메모 (선택)
+          </label>
+          <input
+            id={`note-${p.id}`}
+            className="text-input"
+            type="text"
+            value={note}
+            placeholder="메모 (선택) 예: 월급날 사기"
+            autoComplete="off"
+            enterKeyHint="done"
+            onChange={(e) => setNote(Array.from(e.target.value).slice(0, MUST_BUY_NOTE_MAX).join(""))}
+          />
+          <div className="product__end-actions">
+            <button type="submit" className="btn btn--small btn--primary" disabled={!!busy}>
+              {p.mustBuy ? "메모 저장" : "별 켜기"}
+            </button>
+            <button type="button" className="text-btn" onClick={() => setStarEditing(false)}>
+              취소
+            </button>
+          </div>
+        </form>
+      ) : null}
+
       <div className="product__tools">
         <button
           type="button"
@@ -178,13 +224,43 @@ export function ProductCard(props: {
         ) : null}
         <button
           type="button"
+          className={"tool-btn tool-btn--star" + (p.mustBuy ? " is-on" : "")}
+          aria-pressed={p.mustBuy}
+          disabled={!!busy}
+          onClick={() => {
+            // MB-1: 켜져 있으면 바로 끄고(메모도 지워진다), 꺼져 있으면 메모를 받는 칸을 연다
+            if (p.mustBuy) {
+              setStarEditing(false);
+              void patch("star", { mustBuy: false });
+            } else {
+              setNote("");
+              setStarEditing((v) => !v);
+            }
+          }}
+        >
+          <StarIcon size={16} filled={p.mustBuy} />
+          무조건 살 것
+        </button>
+        {p.mustBuy ? (
+          <button
+            type="button"
+            className="tool-btn"
+            disabled={!!busy}
+            aria-expanded={starEditing}
+            onClick={() => {
+              setNote(p.mustBuyNote ?? "");
+              setStarEditing((v) => !v);
+            }}
+          >
+            메모 수정
+          </button>
+        ) : null}
+        <button
+          type="button"
           className="tool-btn tool-btn--danger"
           disabled={!!busy}
           aria-label={`${p.name} 삭제`}
-          onClick={() => {
-            if (!window.confirm(`'${p.name}' 상품을 휴지통으로 옮길까요?`)) return;
-            void run("delete", async () => onDeleted(await deleteProduct(p.id)));
-          }}
+          onClick={() => void run("delete", async () => onDeleted(await deleteProduct(p.id)))}
         >
           <TrashIcon size={16} />
           삭제

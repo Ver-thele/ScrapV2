@@ -15,8 +15,14 @@ export interface DeviceRepo {
 /** 저장할 상품: 분석 결과에서 카테고리가 정해진 것. */
 export type NewProduct = Omit<ExtractedProduct, "category"> & { category: Category };
 
-/** S1에서 바꿀 수 있는 필드. */
-export type ProductUpdate = Partial<{ status: ProductStatus; discount: Discount }>;
+/** 바꿀 수 있는 필드. 무조건 살 것(MB-1)은 켜고 끄는 값·메모·켠 시각을 서비스가 정해서 넘긴다. */
+export type ProductUpdate = Partial<{
+  status: ProductStatus;
+  discount: Discount;
+  mustBuy: boolean;
+  mustBuyNote: string | null;
+  mustBuyAt: string | null;
+}>;
 
 export interface ProductRepo {
   /** 휴지통을 뺀 상품, 최신순. */
@@ -32,6 +38,19 @@ export interface ProductRepo {
   softDelete(deviceId: DeviceCode, id: string, now?: Date): Promise<Product | null>;
   /** 휴지통에서 꺼낸다. 없거나 휴지통이 아니면 null. */
   restore(deviceId: DeviceCode, id: string, now?: Date): Promise<Product | null>;
+  /** 휴지통 상품만, 최근 삭제 순(TR-3). */
+  listTrash(deviceId: DeviceCode): Promise<Product[]>;
+  countTrash(deviceId: DeviceCode): Promise<number>;
+  /**
+   * 휴지통에 있는 상품 한 개를 영구 삭제한다. 저장함 상품·없는 상품·이상한 id는 null(지우지 않는다).
+   * imagePath = 지운 상품의 Storage 썸네일 경로(기기 코드가 들어 있어 서버 안에서만 쓴다). 파일은 호출한 쪽이 지운다.
+   */
+  purge(deviceId: DeviceCode, id: string): Promise<{ imagePath: string | null } | null>;
+  /**
+   * 이 기기의 휴지통을 영구 삭제한다. olderThanIso가 있으면 그 시각 이전(같은 시각 포함)에 삭제된 것만(TR-4),
+   * 없으면 전부(TR-3 비우기). 저장함 상품은 건드리지 않는다. imagePaths = 지운 상품들의 썸네일 경로.
+   */
+  purgeTrash(deviceId: DeviceCode, olderThanIso?: string): Promise<{ count: number; imagePaths: string[] }>;
 }
 
 /** 스크린샷 썸네일(Storage 버킷 thumbnails, 경로 <device_id>/<uuid>.webp). */

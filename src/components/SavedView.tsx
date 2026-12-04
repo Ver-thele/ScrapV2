@@ -3,14 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AddProductResponse, MainCategory, Product } from "@/domain/product";
-import { fetchProducts } from "@/lib/clientApi";
-import { folderHref, folderSummaries, sortForFolder, subcategoriesOf } from "@/lib/productView";
+import type { AddProductResponse, Folder, MainCategory, Product } from "@/domain/product";
+import { fetchProducts, restoreProduct } from "@/lib/clientApi";
+import {
+  folderHref,
+  folderSummaries,
+  MUST_BUY_LABEL,
+  mustBuyFolder,
+  sortForFolder,
+  subcategoriesOf,
+} from "@/lib/productView";
+import { UNDO_MS } from "@/lib/trash";
 import { Composer, type ComposerHandle } from "./Composer";
 import { FolderGrid } from "./FolderGrid";
 import { ArrowDownIcon, ChevronLeftIcon, HeartIcon } from "./icons";
 import { ProductCard } from "./ProductCard";
-import { Toast, useToast } from "./Toast";
+import { useToast } from "./Toast";
 
 /** 담은 폴더·카드를 강조하는 시간. */
 const HIGHLIGHT_MS = 2400;
@@ -18,19 +26,25 @@ const HIGHLIGHT_MS = 2400;
 type Highlight = { folder: MainCategory } | { card: string } | null;
 
 /**
- * SPEC §8.1 저장함(/saved)과 폴더 안(/saved/[folder]). 하단 입력창으로 바로 담는다(§7.1).
+ * SPEC §8.1 저장함(/saved)과 폴더 안(/saved/[folder], /saved/mustbuy). 하단 입력창으로 바로 담는다(§7.1).
  * 담기에 성공하면 목록을 다시 불러오고, 상품이 들어간 폴더(폴더 안이면 새 카드)를 잠깐 강조한다.
  */
-export function SavedView(props: { folder: MainCategory | null; initialProducts: Product[]; demo: boolean }) {
+export function SavedView(props: {
+  folder: Folder | null;
+  initialProducts: Product[];
+  trashCount: number;
+  demo: boolean;
+}) {
   const { folder, demo } = props;
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>(props.initialProducts);
+  const [trashCount, setTrashCount] = useState(props.trashCount);
   const [highlight, setHighlight] = useState<Highlight>(null);
   const [sub, setSub] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [wantFocus, setWantFocus] = useState(false);
   const composer = useRef<ComposerHandle>(null);
-  const { toast, show, hide } = useToast();
+  const { show } = useToast();
 
   const load = useCallback(async () => {
     try {
@@ -40,10 +54,13 @@ export function SavedView(props: { folder: MainCategory | null; initialProducts:
     }
   }, [show]);
 
-  // 서버가 새 목록을 주면(같은 화면으로 다시 이동 등) 그것을 쓴다
+  // 서버가 새 목록을 주면(같은 화면으로 다시 이동, router.refresh 등) 그것을 쓴다
   useEffect(() => {
     setProducts(props.initialProducts);
   }, [props.initialProducts]);
+  useEffect(() => {
+    setTrashCount(props.trashCount);
+  }, [props.trashCount]);
 
   useEffect(() => setSub(null), [folder]);
 
@@ -56,11 +73,15 @@ export function SavedView(props: { folder: MainCategory | null; initialProducts:
     return () => clearTimeout(t);
   }, [highlight]);
 
-  const inFolder = useMemo(
-    () => (folder ? sortForFolder(products.filter((p) => p.category.main === folder)) : []),
-    [products, folder],
-  );
+  const isMustBuyFolder = folder === "mustbuy";
+  const inFolder = useMemo(() => {
+    if (!folder) return [];
+    // SAV-2: 무조건 살 것 폴더 = 카테고리 무관, 결정 대기인 별 상품
+    if (folder === "mustbuy") return sortForFolder(products.filter((p) => p.mustBuy && p.status === "saved"));
+    return sortForFolder(products.filter((p) => p.category.main === folder));
+  }, [products, folder]);
   const folders = useMemo(() => folderSummaries(products), [products]);
+  const mustBuy = useMemo(() => mustBuyFolder(products), [products]);
 
   // SAV-4: 폴더가 비면 저장함으로 돌아간다
   useEffect(() => {
@@ -118,6 +139,7 @@ export function SavedView(props: { folder: MainCategory | null; initialProducts:
           : notice === "restored"
             ? "휴지통에 있던 상품을 다시 꺼냈어요"
             : `'${main}' 폴더에 담았어요`;
+      if (notice === "restored") setTrashCount((n) => Math.max(0, n - 1));
       show({ text, action: folder === main ? undefined : { label: "보러 가기", href: folderHref(main) } });
       if (folder === null) setHighlight({ folder: main });
       else if (folder === main) {
@@ -131,16 +153,37 @@ export function SavedView(props: { folder: MainCategory | null; initialProducts:
   const onChanged = useCallback((p: Product) => {
     setProducts((prev) => prev.map((x) => (x.id === p.id ? p : x)));
   }, []);
+
+  // TR-1: 확인창 없이 휴지통으로 옮기고 5초 동안 [되돌리기]. 토스트는 셸에 있어서 폴더가 비어 화면이 바뀌어도 남는다.
   const onDeleted = useCallback(
     (p: Product) => {
       setProducts((prev) => prev.filter((x) => x.id !== p.id));
-      show({ text: "휴지통으로 옮겼어요" });
+      setTrashCount((n) => n + 1);
+      show({
+        text: "휴지통으로 옮겼어요",
+        ms: UNDO_MS,
+        action: {
+          label: "되돌리기",
+          onClick: () => {
+            void restoreProduct(p.id)
+              .then((back) => {
+                setProducts((prev) => (prev.some((x) => x.id === back.id) ? prev : [back, ...prev]));
+                setTrashCount((n) => Math.max(0, n - 1));
+                router.refresh(); // 이미 다른 화면으로 옮겨 갔다면 그 화면도 새로 불러온다
+                show({ text: "되돌렸어요" });
+              })
+              .catch((e: unknown) =>
+                show({ text: e instanceof Error ? e.message : "되돌리지 못했어요. 휴지통에서 복원해 주세요.", error: true }),
+              );
+          },
+        },
+      });
     },
-    [show],
+    [router, show],
   );
   const onMessage = useCallback((text: string) => show({ text, error: true }), [show]);
 
-  const subs = folder ? subcategoriesOf(folder, inFolder) : [];
+  const subs = folder && folder !== "mustbuy" ? subcategoriesOf(folder, inFolder) : [];
   const shown = sub ? inFolder.filter((p) => p.category.sub === sub) : inFolder;
   const pending = inFolder.filter((p) => p.status === "saved").length;
 
@@ -153,9 +196,9 @@ export function SavedView(props: { folder: MainCategory | null; initialProducts:
             저장함
           </Link>
           <div className="page__head">
-            <h1 className="page__title">{folder}</h1>
+            <h1 className="page__title">{isMustBuyFolder ? MUST_BUY_LABEL : folder}</h1>
             <p className="page__count">
-              {inFolder.length}개 · 결정 대기 {pending}개
+              {isMustBuyFolder ? `${inFolder.length}개` : `${inFolder.length}개 · 결정 대기 ${pending}개`}
             </p>
           </div>
           {subs.length >= 2 ? (
@@ -190,9 +233,7 @@ export function SavedView(props: { folder: MainCategory | null; initialProducts:
             <h1 className="page__title">저장함</h1>
             {demo ? <span className="pill">데모 모드</span> : null}
           </div>
-          {folders.length > 0 ? (
-            <FolderGrid folders={folders} highlight={highlight && "folder" in highlight ? highlight.folder : null} />
-          ) : (
+          {products.length === 0 ? (
             <section className="card empty" aria-live="polite">
               <div className="empty__icon">
                 <HeartIcon size={28} />
@@ -202,7 +243,13 @@ export function SavedView(props: { folder: MainCategory | null; initialProducts:
                 <ArrowDownIcon />
               </div>
             </section>
-          )}
+          ) : null}
+          <FolderGrid
+            folders={folders}
+            mustBuy={mustBuy}
+            trashCount={trashCount}
+            highlight={highlight && "folder" in highlight ? highlight.folder : null}
+          />
         </>
       )}
 
@@ -211,7 +258,6 @@ export function SavedView(props: { folder: MainCategory | null; initialProducts:
           <p>여기에 놓으면 입력창에 들어가요</p>
         </div>
       ) : null}
-      <Toast toast={toast} onClose={hide} />
       <Composer ref={composer} onAdded={(r) => void onAdded(r)} autoFocus={wantFocus} />
     </div>
   );

@@ -10,7 +10,7 @@ export const maxDuration = 300;
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** SPEC §9 PATCH /api/products/:id  {status} | {refreshDiscount: true} | {discountEndsOn} (mustBuy는 S2) */
+/** SPEC §9 PATCH /api/products/:id  {status} | {refreshDiscount: true} | {discountEndsOn} | {mustBuy, mustBuyNote} */
 export async function PATCH(req: Request, { params }: Ctx) {
   const { id } = await params;
   let analyzing = false;
@@ -26,7 +26,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     else if ("refreshDiscount" in patch) {
       analyzing = true;
       product = await service.refreshDiscount(deviceId, id);
-    } else product = await service.setDiscountEnd(deviceId, id, patch.discountEndsOn);
+    } else if ("mustBuy" in patch) product = await service.setMustBuy(deviceId, id, patch.mustBuy, patch.mustBuyNote);
+    else product = await service.setDiscountEnd(deviceId, id, patch.discountEndsOn);
 
     const body: ProductResponse = { product };
     return json(body);

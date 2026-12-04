@@ -138,3 +138,23 @@ export function HangerIcon(p: IconProps) {
     </Svg>
   );
 }
+
+export function StarIcon({ filled, ...p }: IconProps & { filled?: boolean }) {
+  return (
+    <Svg {...p}>
+      <path
+        fill={filled ? "currentColor" : "none"}
+        d="m12 3.2 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.5l6-.8L12 3.2Z"
+      />
+    </Svg>
+  );
+}
+
+export function UndoIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </Svg>
+  );
+}

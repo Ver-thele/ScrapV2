@@ -4,6 +4,8 @@
  */
 import {
   AddProductResponseSchema,
+  OkResponseSchema,
+  TrashEmptiedResponseSchema,
   ProductListResponseSchema,
   ProductResponseSchema,
   type AddProductResponse,
@@ -57,4 +59,28 @@ export function patchProduct(id: string, patch: ProductPatch): Promise<Product> 
 
 export function deleteProduct(id: string): Promise<Product> {
   return request(`/api/products/${encodeURIComponent(id)}`, { method: "DELETE" }, (v) => ProductResponseSchema.parse(v).product);
+}
+
+/** MB-1: 켜기·끄기. 메모는 켤 때만(끄면 서버가 지운다). */
+export function setMustBuy(id: string, mustBuy: boolean, note?: string | null): Promise<Product> {
+  return patchProduct(id, mustBuy ? { mustBuy, mustBuyNote: note ?? null } : { mustBuy });
+}
+
+/** TR-1 되돌리기 · TR-3 복원. */
+export function restoreProduct(id: string): Promise<Product> {
+  return request(
+    `/api/trash/${encodeURIComponent(id)}/restore`,
+    { method: "POST" },
+    (v) => ProductResponseSchema.parse(v).product,
+  );
+}
+
+/** TR-3 영구 삭제. */
+export function deleteForever(id: string): Promise<void> {
+  return request(`/api/trash/${encodeURIComponent(id)}`, { method: "DELETE" }, (v) => void OkResponseSchema.parse(v));
+}
+
+/** TR-3 휴지통 비우기. 지운 개수. */
+export function emptyTrash(): Promise<number> {
+  return request("/api/trash", { method: "DELETE" }, (v) => TrashEmptiedResponseSchema.parse(v).removed);
 }

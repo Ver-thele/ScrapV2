@@ -120,6 +120,93 @@ describe.each(impls)("repo 계약: products (%s)", (_name, make) => {
     expect(back?.deletedAt).toBeNull();
   });
 
+  it("MB-1 무조건 살 것 필드를 켜고 끈다(메모·켠 시각)", async () => {
+    const repo = make();
+    const d = await device(repo);
+    const p = await repo.products.insert(d, newProduct());
+    const at = "2026-12-04T03:00:00.000Z";
+    const on = await repo.products.update(d, p.id, { mustBuy: true, mustBuyNote: "월급날 사기", mustBuyAt: at });
+    expect(on).toMatchObject({ mustBuy: true, mustBuyNote: "월급날 사기", mustBuyAt: at });
+    expect(ProductSchema.parse(on)).toEqual(on);
+    const off = await repo.products.update(d, p.id, { mustBuy: false, mustBuyNote: null, mustBuyAt: null });
+    expect(off).toMatchObject({ mustBuy: false, mustBuyNote: null, mustBuyAt: null });
+    expect(await repo.products.get(d, p.id)).toEqual(off);
+  });
+
+  it("TR-3 listTrash는 휴지통 상품만 최근 삭제 순으로, countTrash는 그 개수", async () => {
+    const repo = make();
+    const d = await device(repo);
+    const a = await repo.products.insert(d, newProduct({ name: "a" }));
+    const b = await repo.products.insert(d, newProduct({ name: "b" }));
+    const c = await repo.products.insert(d, newProduct({ name: "c" }));
+    await repo.products.softDelete(d, a.id, new Date("2026-12-01T00:00:00.000Z"));
+    await repo.products.softDelete(d, c.id, new Date("2026-12-03T00:00:00.000Z"));
+    expect((await repo.products.listTrash(d)).map((p) => p.id)).toEqual([c.id, a.id]);
+    expect(await repo.products.countTrash(d)).toBe(2);
+    expect((await repo.products.list(d)).map((p) => p.id)).toEqual([b.id]);
+  });
+
+  it("TR-4 purgeTrash(기준 시각)는 그 시각 이전(포함)에 삭제된 것만 지우고 썸네일 경로를 돌려준다", async () => {
+    const repo = make();
+    const d = await device(repo);
+    const path = await repo.images.save(d, WEBP);
+    const old = await repo.products.insert(d, screenshotProduct({ imagePath: path }));
+    const edge = await repo.products.insert(d, newProduct());
+    const fresh = await repo.products.insert(d, newProduct());
+    const live = await repo.products.insert(d, newProduct());
+    const cutoff = new Date("2026-11-04T03:00:00.000Z");
+    await repo.products.softDelete(d, old.id, new Date(cutoff.getTime() - 1));
+    await repo.products.softDelete(d, edge.id, cutoff);
+    await repo.products.softDelete(d, fresh.id, new Date(cutoff.getTime() + 1));
+
+    const r = await repo.products.purgeTrash(d, cutoff.toISOString());
+    expect(r.count).toBe(2);
+    expect(r.imagePaths).toEqual([path]);
+    expect(await repo.products.get(d, old.id)).toBeNull();
+    expect(await repo.products.get(d, edge.id)).toBeNull();
+    expect((await repo.products.get(d, fresh.id))?.deletedAt).not.toBeNull();
+    expect((await repo.products.get(d, live.id))?.deletedAt).toBeNull();
+  });
+
+  it("TR-3 purgeTrash(기준 없음)은 휴지통을 전부 비우되 저장함 상품은 건드리지 않는다", async () => {
+    const repo = make();
+    const d = await device(repo);
+    const a = await repo.products.insert(d, newProduct());
+    const b = await repo.products.insert(d, newProduct());
+    const live = await repo.products.insert(d, newProduct());
+    await repo.products.softDelete(d, a.id);
+    await repo.products.softDelete(d, b.id);
+    expect((await repo.products.purgeTrash(d)).count).toBe(2);
+    expect(await repo.products.countTrash(d)).toBe(0);
+    expect(await repo.products.get(d, live.id)).not.toBeNull();
+    expect((await repo.products.purgeTrash(d)).count).toBe(0);
+  });
+
+  it("TR-3 purge는 휴지통에 있는 상품 한 개만 지우고 썸네일 경로를 돌려준다(저장함 상품은 null)", async () => {
+    const repo = make();
+    const d = await device(repo);
+    const path = await repo.images.save(d, WEBP);
+    const shot = await repo.products.insert(d, screenshotProduct({ imagePath: path }));
+    const live = await repo.products.insert(d, newProduct());
+    expect(await repo.products.purge(d, live.id)).toBeNull();
+    expect(await repo.products.get(d, live.id)).not.toBeNull();
+    await repo.products.softDelete(d, shot.id);
+    expect(await repo.products.purge(d, shot.id)).toEqual({ imagePath: path });
+    expect(await repo.products.get(d, shot.id)).toBeNull();
+    expect(await repo.products.purge(d, shot.id)).toBeNull();
+    expect(await repo.products.purge(d, "not-a-uuid")).toBeNull();
+  });
+
+  it("TR-5 영구 삭제하면 같은 링크를 새 상품으로 다시 담을 수 있다", async () => {
+    const repo = make();
+    const d = await device(repo);
+    const input = newProduct();
+    const p = await repo.products.insert(d, input);
+    await repo.products.softDelete(d, p.id);
+    await repo.products.purge(d, p.id);
+    await expect(repo.products.insert(d, input)).resolves.toMatchObject({ url: input.url });
+  });
+
   it("§9 없는 id·이상한 id는 null", async () => {
     const repo = make();
     const d = await device(repo);

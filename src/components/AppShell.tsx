@@ -1,5 +1,6 @@
 import { HeartIcon } from "./icons";
 import { NavLinks } from "./NavLinks";
+import { ToastProvider } from "./Toast";
 
 /** SPEC §10 셸: 데스크톱은 왼쪽 세로 내비, 640px 이하는 하단 탭바(CSS로 전환). */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -14,7 +15,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <NavLinks />
       </nav>
-      <main className="main">{children}</main>
+      <main className="main">
+        <ToastProvider>{children}</ToastProvider>
+      </main>
     </div>
   );
 }

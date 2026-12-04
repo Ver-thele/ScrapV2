@@ -2,7 +2,7 @@
  * 저장함·카드 화면 계산(순수 함수). 서버·클라이언트 둘 다 쓴다.
  * 날짜는 kst.ts만 쓴다(SPEC §3).
  */
-import { CATEGORY_TREE, MAIN_CATEGORIES, type MainCategory, type Product } from "@/domain/product";
+import { CATEGORY_TREE, MAIN_CATEGORIES, type Folder, type MainCategory, type Product } from "@/domain/product";
 import { daysBetweenKst, todayKst, toKstYmd } from "./kst";
 
 /** CARD-2: 종료까지 이 일수 이하면 강조. */
@@ -42,6 +42,20 @@ export function folderSummaries(list: readonly Product[]): FolderSummary[] {
       },
     ];
   });
+}
+
+export type MustBuyFolder = { count: number; covers: { id: string; imageUrl: string | null }[] };
+
+/** SAV-2: 결정 대기인 무조건 살 것(카테고리 무관)이 있으면 맨 앞 폴더. 없으면 null. 휴지통은 세지 않는다. */
+export function mustBuyFolder(list: readonly Product[]): MustBuyFolder | null {
+  const items = sortForFolder(list.filter((p) => p.deletedAt === null && p.mustBuy && p.status === "saved"));
+  if (items.length === 0) return null;
+  return { count: items.length, covers: items.slice(0, FOLDER_COVERS).map((p) => ({ id: p.id, imageUrl: p.imageUrl })) };
+}
+
+/** SAV-3: 맨 끝 "휴지통 (N)" 항목. 0개면 흐리게. */
+export function trashEntry(count: number): { label: string; dim: boolean } {
+  return { label: `휴지통 (${count})`, dim: count === 0 };
 }
 
 /** SAV-4: 상품이 있는 소분류(분류표 순서). */
@@ -84,9 +98,17 @@ export function folderFromParam(param: string): MainCategory | null {
   return (MAIN_CATEGORIES as readonly string[]).includes(name) ? (name as MainCategory) : null;
 }
 
-export function folderHref(main: MainCategory): string {
-  return `/saved/${encodeURIComponent(main)}`;
+/** 경로 조각을 폴더로: "mustbuy"(무조건 살 것) 또는 대분류. 없으면 null. */
+export function parseFolder(param: string): Folder | null {
+  return param === "mustbuy" ? "mustbuy" : folderFromParam(param);
 }
+
+export function folderHref(folder: Folder): string {
+  return `/saved/${encodeURIComponent(folder)}`;
+}
+
+/** 무조건 살 것 폴더 이름(SAV-2). */
+export const MUST_BUY_LABEL = "무조건 살 것";
 
 /** 대분류 색(tokens.css의 --cat-*). 폴더 점·기본 그림에 쓴다. */
 const CATEGORY_COLOR: Record<MainCategory, string> = {

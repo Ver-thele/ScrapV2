@@ -98,6 +98,9 @@ export function createMemoryRepo(): Repo {
         if (!row) return null;
         if (patch.status !== undefined) row.product.status = patch.status;
         if (patch.discount !== undefined) row.product.discount = structuredClone(patch.discount);
+        if (patch.mustBuy !== undefined) row.product.mustBuy = patch.mustBuy;
+        if (patch.mustBuyNote !== undefined) row.product.mustBuyNote = patch.mustBuyNote;
+        if (patch.mustBuyAt !== undefined) row.product.mustBuyAt = patch.mustBuyAt;
         row.product.updatedAt = now.toISOString();
         return out(row);
       },
@@ -114,6 +117,36 @@ export function createMemoryRepo(): Repo {
         row.product.deletedAt = null;
         row.product.updatedAt = now.toISOString();
         return out(row);
+      },
+      async listTrash(deviceId) {
+        return [...products.values()]
+          .filter((r) => r.deviceId === deviceId && r.product.deletedAt !== null)
+          .sort((a, b) => b.product.deletedAt!.localeCompare(a.product.deletedAt!))
+          .map(out);
+      },
+      async countTrash(deviceId) {
+        let n = 0;
+        for (const r of products.values()) if (r.deviceId === deviceId && r.product.deletedAt !== null) n += 1;
+        return n;
+      },
+      async purge(deviceId, id) {
+        const row = own(deviceId, id);
+        if (!row || row.product.deletedAt === null) return null;
+        products.delete(id);
+        return { imagePath: row.imagePath };
+      },
+      async purgeTrash(deviceId, olderThanIso) {
+        const cutoff = olderThanIso === undefined ? Infinity : Date.parse(olderThanIso);
+        const imagePaths: string[] = [];
+        let count = 0;
+        for (const [id, row] of [...products.entries()]) {
+          if (row.deviceId !== deviceId || row.product.deletedAt === null) continue;
+          if (Date.parse(row.product.deletedAt) > cutoff) continue;
+          products.delete(id);
+          count += 1;
+          if (row.imagePath) imagePaths.push(row.imagePath);
+        }
+        return { count, imagePaths };
       },
     },
 

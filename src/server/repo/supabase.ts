@@ -249,6 +249,9 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
           values.discount_ends_at = patch.discount.endsAt;
           values.discount_fetched_at = patch.discount.fetchedAt;
         }
+        if (patch.mustBuy !== undefined) values.must_buy = patch.mustBuy;
+        if (patch.mustBuyNote !== undefined) values.must_buy_note = patch.mustBuyNote;
+        if (patch.mustBuyAt !== undefined) values.must_buy_at = patch.mustBuyAt;
         if (Object.keys(values).length === 0) return this.get(deviceId, id);
         return patchOne("products.update", deviceId, id, values);
       },
@@ -259,6 +262,50 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
       },
       async restore(deviceId, id) {
         return patchOne("products.restore", deviceId, id, { deleted_at: null }, (q) => q.not("deleted_at", "is", null));
+      },
+      async listTrash(deviceId) {
+        const { data, error } = await db
+          .from("products")
+          .select(PRODUCT_COLUMNS)
+          .eq("device_id", deviceId)
+          .not("deleted_at", "is", null)
+          .order("deleted_at", { ascending: false })
+          .returns<ProductRow[]>();
+        if (error) fail("products.listTrash", error);
+        return (data ?? []).map(toProduct);
+      },
+      async countTrash(deviceId) {
+        const { count, error } = await db
+          .from("products")
+          .select("id", { count: "exact", head: true })
+          .eq("device_id", deviceId)
+          .not("deleted_at", "is", null);
+        if (error) fail("products.countTrash", error);
+        return count ?? 0;
+      },
+      async purge(deviceId, id) {
+        if (!UUID_RE.test(id)) return null;
+        const { data, error } = await db
+          .from("products")
+          .delete()
+          .eq("device_id", deviceId)
+          .eq("id", id)
+          .not("deleted_at", "is", null)
+          .select("image_path")
+          .maybeSingle<{ image_path: string | null }>();
+        if (error) fail("products.purge", error);
+        return data ? { imagePath: data.image_path } : null;
+      },
+      async purgeTrash(deviceId, olderThanIso) {
+        let q = db.from("products").delete().eq("device_id", deviceId).not("deleted_at", "is", null);
+        if (olderThanIso !== undefined) q = q.lte("deleted_at", olderThanIso);
+        const { data, error } = await q.select("image_path").returns<{ image_path: string | null }[]>();
+        if (error) fail("products.purgeTrash", error);
+        const rows = data ?? [];
+        return {
+          count: rows.length,
+          imagePaths: rows.flatMap((r) => (r.image_path ? [r.image_path] : [])),
+        };
       },
     },
 

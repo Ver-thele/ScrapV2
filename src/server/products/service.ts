@@ -1,6 +1,7 @@
 import type { DeviceCode } from "@/domain/device";
-import type { Discount, Product, ProductNotice, ProductStatus } from "@/domain/product";
+import { MUST_BUY_NOTE_MAX, type Discount, type Product, type ProductNotice, type ProductStatus } from "@/domain/product";
 import { endOfDayKst, isYmd, startOfDayKst, todayKst } from "@/lib/kst";
+import { trashCutoffIso } from "@/lib/trash";
 import { classify } from "@/server/extractor/classifier";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from "@/server/extractor/llm";
 import type { Extractor, ScreenshotInput } from "@/server/extractor/types";
@@ -44,14 +45,31 @@ export interface ProductServiceDeps {
 
 export type AddResult = { product: Product; notice?: ProductNotice };
 
+export const MUST_BUY_NOTE_TOO_LONG = `메모는 ${MUST_BUY_NOTE_MAX}자까지 쓸 수 있어요.`;
+
 export interface ProductService {
+  /** 휴지통을 뺀 상품. 조회할 때 30일 지난 휴지통 상품을 지연 정리한다(TR-4). */
   list(deviceId: DeviceCode): Promise<Product[]>;
   addFromLink(deviceId: DeviceCode, rawUrl: string): Promise<AddResult>;
   addFromScreenshot(deviceId: DeviceCode, input: ScreenshotInput): Promise<AddResult>;
   setStatus(deviceId: DeviceCode, id: string, status: ProductStatus): Promise<Product>;
   refreshDiscount(deviceId: DeviceCode, id: string): Promise<Product>;
   setDiscountEnd(deviceId: DeviceCode, id: string, endsOn: string | null): Promise<Product>;
+  /** MB-1. on=false면 메모·켠 시각을 지운다. note를 빼면 메모 없음. */
+  setMustBuy(deviceId: DeviceCode, id: string, on: boolean, note?: string | null): Promise<Product>;
+  /** TR-1 */
   moveToTrash(deviceId: DeviceCode, id: string): Promise<Product>;
+  /** TR-3: 최근 삭제 순. */
+  listTrash(deviceId: DeviceCode): Promise<Product[]>;
+  trashCount(deviceId: DeviceCode): Promise<number>;
+  /** 저장함 화면용: 지연 정리를 한 번만 하고 상품 목록과 휴지통 개수(SAV-3)를 함께 돌려준다. */
+  overview(deviceId: DeviceCode): Promise<{ products: Product[]; trashCount: number }>;
+  /** TR-1 되돌리기·TR-3 복원. 휴지통에 없으면 NotFoundError. */
+  restoreFromTrash(deviceId: DeviceCode, id: string): Promise<Product>;
+  /** TR-3 영구 삭제(Storage 썸네일 포함). 휴지통에 없으면 NotFoundError. */
+  deleteForever(deviceId: DeviceCode, id: string): Promise<void>;
+  /** TR-3 휴지통 비우기. 지운 개수를 돌려준다. */
+  emptyTrash(deviceId: DeviceCode): Promise<number>;
 }
 
 function parseLink(raw: string): string {
@@ -75,6 +93,24 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
     const p = await repo.products.get(deviceId, id);
     if (!p || p.deletedAt !== null) throw new NotFoundError();
     return p;
+  }
+
+  /** 영구 삭제한 상품의 Storage 썸네일을 지운다(TR-4). 지우기에 실패해도 던지지 않는다. */
+  async function removeImages(deviceId: DeviceCode, paths: string[]): Promise<void> {
+    await Promise.all(paths.map((path) => repo.images.remove(deviceId, path)));
+  }
+
+  /**
+   * TR-4 지연 정리: 삭제한 지 30일이 된 이 기기의 휴지통 상품을 영구 삭제한다(크론 없음).
+   * 정리에 실패해도 조회·담기를 막지 않는다(다음 조회 때 다시 시도).
+   */
+  async function purgeExpired(deviceId: DeviceCode): Promise<void> {
+    try {
+      const { imagePaths } = await repo.products.purgeTrash(deviceId, trashCutoffIso(now()));
+      await removeImages(deviceId, imagePaths);
+    } catch (e) {
+      console.error(`[trash] 지연 정리 실패: ${e instanceof Error ? e.name : "unknown"}`);
+    }
   }
 
   /** 분석 한 번: 한도를 먼저 보고, 끝나면 성공·실패를 기록한다(실패도 비용이 들어 센다). */
@@ -121,11 +157,13 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
 
   return {
     async list(deviceId) {
+      await purgeExpired(deviceId);
       return repo.products.list(deviceId);
     },
 
     async addFromLink(deviceId, rawUrl) {
       const url = parseLink(rawUrl);
+      await purgeExpired(deviceId); // 30일 지난 상품이 복원되지 않게(TR-4)
       const before = await existing(deviceId, url);
       if (before) return before;
 
@@ -203,10 +241,60 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
       return p;
     },
 
+    async setMustBuy(deviceId, id, on, note) {
+      let nextNote: string | null = null;
+      if (on) {
+        const trimmed = note?.trim() ?? "";
+        if (Array.from(trimmed).length > MUST_BUY_NOTE_MAX) throw new UserInputError(MUST_BUY_NOTE_TOO_LONG);
+        nextNote = trimmed === "" ? null : trimmed;
+      }
+      const current = await live(deviceId, id);
+      // 이미 켜져 있으면 처음 켠 시각을 유지한다(메모만 고치는 경우)
+      const at = on ? (current.mustBuy && current.mustBuyAt ? current.mustBuyAt : now().toISOString()) : null;
+      const p = await repo.products.update(deviceId, id, { mustBuy: on, mustBuyNote: nextNote, mustBuyAt: at }, now());
+      if (!p) throw new NotFoundError();
+      return p;
+    },
+
     async moveToTrash(deviceId, id) {
       const p = await repo.products.softDelete(deviceId, id, now());
       if (!p) throw new NotFoundError();
       return p;
+    },
+
+    async listTrash(deviceId) {
+      await purgeExpired(deviceId);
+      return repo.products.listTrash(deviceId);
+    },
+
+    async trashCount(deviceId) {
+      await purgeExpired(deviceId);
+      return repo.products.countTrash(deviceId);
+    },
+
+    async overview(deviceId) {
+      await purgeExpired(deviceId);
+      const [products, trashCount] = await Promise.all([repo.products.list(deviceId), repo.products.countTrash(deviceId)]);
+      return { products, trashCount };
+    },
+
+    async restoreFromTrash(deviceId, id) {
+      await purgeExpired(deviceId);
+      const p = await repo.products.restore(deviceId, id, now());
+      if (!p) throw new NotFoundError();
+      return p;
+    },
+
+    async deleteForever(deviceId, id) {
+      const gone = await repo.products.purge(deviceId, id);
+      if (!gone) throw new NotFoundError();
+      if (gone.imagePath) await removeImages(deviceId, [gone.imagePath]);
+    },
+
+    async emptyTrash(deviceId) {
+      const { count, imagePaths } = await repo.products.purgeTrash(deviceId);
+      await removeImages(deviceId, imagePaths);
+      return count;
     },
   };
 }

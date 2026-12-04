@@ -38,6 +38,26 @@ describe.each(impls)("기기 분리 (%s)", (_name, make) => {
     expect(still?.deletedAt).toBeNull();
   });
 
+  it("기기 분리 B 기기는 A 기기의 휴지통을 보거나 복원·영구 삭제·비우기·무조건 살 것 변경을 할 수 없다", async () => {
+    const repo = make();
+    const [a, b] = await twoDevices(repo);
+    const path = await repo.images.save(a, new Uint8Array([1, 2, 3]));
+    const p = await repo.products.insert(a, newProduct({ source: "screenshot", url: null, imageUrl: null, imagePath: path }));
+    await repo.products.softDelete(a, p.id);
+
+    expect(await repo.products.listTrash(b)).toEqual([]);
+    expect(await repo.products.countTrash(b)).toBe(0);
+    expect(await repo.products.purge(b, p.id)).toBeNull();
+    expect((await repo.products.purgeTrash(b)).count).toBe(0);
+    expect((await repo.products.purgeTrash(b, new Date(Date.now() + 1e9).toISOString())).count).toBe(0);
+    expect(await repo.products.update(b, p.id, { mustBuy: true, mustBuyNote: "x", mustBuyAt: new Date().toISOString() })).toBeNull();
+
+    const still = await repo.products.get(a, p.id);
+    expect(still?.deletedAt).not.toBeNull();
+    expect(still?.mustBuy).toBe(false);
+    expect(await repo.products.countTrash(a)).toBe(1);
+  });
+
   it("기기 분리 같은 링크를 다른 기기도 담을 수 있다", async () => {
     const repo = make();
     const [a, b] = await twoDevices(repo);

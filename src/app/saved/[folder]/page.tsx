@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SavedView } from "@/components/SavedView";
 import { extractorMode, getEnv } from "@/lib/env";
-import { folderFromParam } from "@/lib/productView";
+import { MUST_BUY_LABEL, parseFolder } from "@/lib/productView";
 import { getDeviceId } from "@/server/currentDevice";
 import { getProductService } from "@/server/products";
 
@@ -11,15 +11,20 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ folder: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const main = folderFromParam((await params).folder);
-  return { title: main ? `${main} · 스크랩` : "스크랩" };
+  const folder = parseFolder((await params).folder);
+  return { title: folder ? `${folder === "mustbuy" ? MUST_BUY_LABEL : folder} · 스크랩` : "스크랩" };
 }
 
-/** SPEC §8.1 폴더 안(SAV-4): 소분류 칩, 무조건 살 것 → 결정 대기 → 최신순. 하단 입력창은 그대로. */
+/**
+ * SPEC §8.1 폴더 안(SAV-4): 소분류 칩, 무조건 살 것 → 결정 대기 → 최신순. 하단 입력창은 그대로.
+ * /saved/mustbuy는 "무조건 살 것" 폴더(SAV-2).
+ */
 export default async function FolderPage({ params }: Props) {
-  const main = folderFromParam((await params).folder);
-  if (!main) notFound();
+  const folder = parseFolder((await params).folder);
+  if (!folder) notFound();
   const deviceId = await getDeviceId();
-  const products = await getProductService().list(deviceId);
-  return <SavedView folder={main} initialProducts={products} demo={extractorMode(getEnv()) === "mock"} />;
+  const { products, trashCount } = await getProductService().overview(deviceId);
+  return (
+    <SavedView folder={folder} initialProducts={products} trashCount={trashCount} demo={extractorMode(getEnv()) === "mock"} />
+  );
 }
