@@ -928,6 +928,21 @@
   pointer-events: none;
 }
 
+.skel.skel--fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.skel-stack {
+  flex: 1;
+  min-width: 0;
+}
+
+.skel-stack > .skel--line {
+  display: block;
+}
+
 @keyframes skel-pulse {
   from {
     opacity: 1;

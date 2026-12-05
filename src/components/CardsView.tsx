@@ -6,6 +6,7 @@ import type { Product } from "@/domain/product";
 import { fetchCards, patchProduct } from "@/lib/clientApi";
 import { categoryColor, currentPrice, won } from "@/lib/productView";
 import { HangerIcon, StarIcon } from "./icons";
+import { CardSkeleton } from "./SavedSkeleton";
 import { useToast } from "./Toast";
 
 /**
@@ -245,6 +246,8 @@ export function CardsView() {
               </article>
             );
           })}
+
+        {!loaded && <CardSkeleton />}
 
         {loaded && !top && (
           <div className="deck__empty">

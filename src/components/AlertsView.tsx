@@ -10,6 +10,7 @@ import { categoryColor, currentPrice, won } from "@/lib/productView";
 import { NOTIFY_DAYS_BEFORE, parseEvent, previewText } from "@/lib/schedule";
 import { useAlerts } from "./AlertsProvider";
 import { CalendarIcon, HangerIcon, StarIcon } from "./icons";
+import { AlertsSkeleton } from "./SavedSkeleton";
 import { useToast } from "./Toast";
 
 /**
@@ -82,6 +83,7 @@ export function AlertsView() {
     <div className="page page--narrow">
       <h1 className="page__title">알림</h1>
       {loaded && !data && error ? <p className="alerts__error" role="alert">{error}</p> : null}
+      {!loaded ? <AlertsSkeleton /> : null}
 
       {(mustBuyActive.length > 0 || waiting.length > 0) && (
         <section className="alerts__section" aria-labelledby="mb-title">
