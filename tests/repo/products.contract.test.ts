@@ -168,6 +168,21 @@ describe.each(impls)("repo 계약: products (%s)", (_name, make) => {
     expect((await repo.products.get(d, live.id))?.deletedAt).toBeNull();
   });
 
+  it("TR-4 countTrash(기준 시각)는 그 시각 이전(포함)에 삭제된 것을 세지 않는다", async () => {
+    const repo = make();
+    const d = await device(repo);
+    const old = await repo.products.insert(d, newProduct());
+    const edge = await repo.products.insert(d, newProduct());
+    const fresh = await repo.products.insert(d, newProduct());
+    await repo.products.insert(d, newProduct()); // 저장함 상품은 세지 않는다
+    const cutoff = new Date("2026-11-04T03:00:00.000Z");
+    await repo.products.softDelete(d, old.id, new Date(cutoff.getTime() - 1));
+    await repo.products.softDelete(d, edge.id, cutoff);
+    await repo.products.softDelete(d, fresh.id, new Date(cutoff.getTime() + 1));
+    expect(await repo.products.countTrash(d)).toBe(3);
+    expect(await repo.products.countTrash(d, cutoff.toISOString())).toBe(1);
+  });
+
   it("TR-3 purgeTrash(기준 없음)은 휴지통을 전부 비우되 저장함 상품은 건드리지 않는다", async () => {
     const repo = make();
     const d = await device(repo);

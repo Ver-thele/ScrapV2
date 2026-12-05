@@ -300,12 +300,14 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
         if (error) fail("products.listTrash", error);
         return (data ?? []).map(toProduct);
       },
-      async countTrash(deviceId) {
-        const { count, error } = await db
+      async countTrash(deviceId, expiredAtOrBeforeIso) {
+        let q = db
           .from("products")
           .select("id", { count: "exact", head: true })
           .eq("device_id", deviceId)
           .not("deleted_at", "is", null);
+        if (expiredAtOrBeforeIso !== undefined) q = q.gt("deleted_at", expiredAtOrBeforeIso);
+        const { count, error } = await q;
         if (error) fail("products.countTrash", error);
         return count ?? 0;
       },

@@ -24,6 +24,11 @@ let now: Date;
 let device: string;
 let linkCalls: string[];
 let service: ProductService;
+/** 응답 뒤로 미룬 작업(next/server의 after 대신). flush()로 실행한다. */
+let deferred: (() => Promise<void>)[];
+async function flush() {
+  while (deferred.length) await deferred.shift()!();
+}
 
 /** mock 분석기를 감싸 링크 분석 호출을 세고, 스크린샷은 썸네일 경로가 반드시 생기게 한다. */
 function extractor(saveImage: (webp: Uint8Array) => Promise<string>): Extractor {
@@ -43,7 +48,13 @@ function extractor(saveImage: (webp: Uint8Array) => Promise<string>): Extractor 
 }
 
 function make(limits = { perDevice: 40, global: 400 }) {
-  return createProductService({ repo, makeExtractor: (_d, save) => extractor(save), limits, now: () => now });
+  return createProductService({
+    repo,
+    makeExtractor: (_d, save) => extractor(save),
+    limits,
+    now: () => now,
+    defer: (task) => void deferred.push(task),
+  });
 }
 
 const link = (n: string) => `https://www.musinsa.com/products/${n}`;
@@ -63,6 +74,7 @@ beforeEach(async () => {
   device = randomUUID();
   await repo.devices.ensure(device);
   linkCalls = [];
+  deferred = [];
   service = make();
 });
 
@@ -253,6 +265,7 @@ describe("TR-4 30일이 지나면 영구 삭제(지연 정리)", () => {
     const { id, name } = await trashedScreenshot();
     now = new Date(T0.getTime() + TRASH_DAYS * DAY);
     expect(await service.listTrash(device)).toEqual([]);
+    await flush(); // 정리는 응답 뒤에 돈다
     expect(await repo.products.get(device, id)).toBeNull();
     expect(await repo.images.read(device, name)).toBeNull();
   });
@@ -262,6 +275,7 @@ describe("TR-4 30일이 지나면 영구 삭제(지연 정리)", () => {
     await add("tr4keep");
     now = new Date(T0.getTime() + TRASH_DAYS * DAY + 1);
     expect(await service.list(device)).toHaveLength(1);
+    await flush();
     expect(await repo.products.get(device, id)).toBeNull();
     expect(await repo.images.read(device, name)).toBeNull();
     expect(await service.trashCount(device)).toBe(0);
@@ -324,7 +338,70 @@ describe("TR-4 30일이 지나면 영구 삭제(지연 정리)", () => {
     const other = await otherDevice();
     now = new Date(T0.getTime() + TRASH_DAYS * DAY);
     await service.list(other);
+    await flush();
     expect(await repo.products.get(device, mine.product.id)).not.toBeNull();
+  });
+});
+
+describe("TR-4 지연 정리는 응답을 막지 않는다", () => {
+  async function expiredTrash() {
+    const { product } = await shot();
+    await service.moveToTrash(device, product.id); // 삭제 시각 = T0
+    await add("keep");
+    now = new Date(T0.getTime() + TRASH_DAYS * DAY);
+    return { id: product.id, name: imageName(product.imageUrl) };
+  }
+
+  it("TR-4 overview는 지연 정리를 기다리지 않는다(정리는 응답 뒤로 미룬다)", async () => {
+    await expiredTrash();
+    repo.products.purgeTrash = () => new Promise(() => undefined); // 끝나지 않는 정리
+    const o = await service.overview(device);
+    expect(o.products).toHaveLength(1);
+    expect(deferred).toHaveLength(1);
+  });
+
+  it("TR-4 list·listTrash·trashCount도 정리를 응답 뒤로 미룬다", async () => {
+    await expiredTrash();
+    repo.products.purgeTrash = () => new Promise(() => undefined);
+    await service.list(device);
+    await service.listTrash(device);
+    await service.trashCount(device);
+    expect(deferred).toHaveLength(3);
+  });
+
+  it("TR-4·SAV-3 정리 전이라도 30일 지난 상품은 휴지통 개수·목록에 넣지 않는다", async () => {
+    const recent = await add("recent");
+    const { id, name } = await expiredTrash(); // 삭제 T0, 지금 = T0 + 30일
+    await service.moveToTrash(device, recent.product.id); // 방금 지운 것은 남는다
+    expect((await service.overview(device)).trashCount).toBe(1);
+    expect(await service.trashCount(device)).toBe(1);
+    expect((await service.listTrash(device)).map((p) => p.id)).toEqual([recent.product.id]);
+    expect(await repo.products.get(device, id)).not.toBeNull(); // 아직 정리 전
+    await flush();
+    expect(await repo.products.get(device, id)).toBeNull();
+    expect(await repo.images.read(device, name)).toBeNull();
+  });
+
+  it("TR-4 지연 정리가 실패해도 overview는 정상으로 응답하고 다음 조회 때 다시 시도한다", async () => {
+    const { id } = await expiredTrash();
+    const real = repo.products.purgeTrash;
+    repo.products.purgeTrash = () => Promise.reject(new Error("db down"));
+    const o = await service.overview(device);
+    expect(o).toMatchObject({ trashCount: 0 });
+    expect(o.products).toHaveLength(1);
+    await expect(flush()).resolves.toBeUndefined();
+    expect(await repo.products.get(device, id)).not.toBeNull();
+    repo.products.purgeTrash = real;
+    await service.overview(device);
+    await flush();
+    expect(await repo.products.get(device, id)).toBeNull();
+  });
+
+  it("TR-4 복원은 정리를 기다린 뒤 진행한다(미루지 않는다)", async () => {
+    const { id } = await expiredTrash();
+    await expect(service.restoreFromTrash(device, id)).rejects.toBeInstanceOf(NotFoundError);
+    expect(deferred).toHaveLength(0);
+    expect(await repo.products.get(device, id)).toBeNull();
   });
 });
 

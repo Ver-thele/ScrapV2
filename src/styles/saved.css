@@ -876,3 +876,69 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ── 불러오는 중 뼈대(loading.tsx) ──────────────────────── */
+.skel {
+  background: var(--line);
+  animation: skel-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.skel-card:hover {
+  transform: none;
+  box-shadow: var(--shadow);
+}
+
+.skel--line {
+  height: 12px;
+  margin: 6px 0;
+  border-radius: var(--radius-btn);
+}
+
+.skel--title {
+  width: 120px;
+  height: 30px;
+  border-radius: var(--radius-input);
+}
+
+.skel--back {
+  width: 72px;
+  height: 20px;
+  margin: 4px 0 16px;
+  border-radius: var(--radius-btn);
+}
+
+.skel--count {
+  width: 140px;
+  align-self: center;
+}
+
+.skel--w40 {
+  width: 40%;
+}
+
+.skel--w60 {
+  width: 60%;
+}
+
+.skel--w80 {
+  width: 80%;
+}
+
+.skel-composer {
+  pointer-events: none;
+}
+
+@keyframes skel-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
+  }
+}

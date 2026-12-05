@@ -1,7 +1,7 @@
 import type { DeviceCode } from "@/domain/device";
 import type { Discount, Product, ProductNotice, ProductStatus } from "@/domain/product";
 import { endOfDayKst, isYmd, startOfDayKst, todayKst } from "@/lib/kst";
-import { trashCutoffIso } from "@/lib/trash";
+import { isTrashExpired, trashCutoffIso } from "@/lib/trash";
 import { classify } from "@/server/extractor/classifier";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from "@/server/extractor/llm";
 import type { Extractor, ScreenshotInput } from "@/server/extractor/types";
@@ -41,12 +41,17 @@ export interface ProductServiceDeps {
   makeExtractor: (deviceId: DeviceCode, saveImage: (webp: Uint8Array) => Promise<string>) => Extractor;
   limits: { perDevice: number; global: number };
   now?: () => Date;
+  /**
+   * 응답을 보낸 뒤에 할 일을 맡긴다(앱에서는 next/server의 after). 지연 정리(TR-4)를 응답 경로 밖으로 뺀다.
+   * 없으면 기다리지 않고 바로 실행한다.
+   */
+  defer?: (task: () => Promise<void>) => void;
 }
 
 export type AddResult = { product: Product; notice?: ProductNotice };
 
 export interface ProductService {
-  /** 휴지통을 뺀 상품. 조회할 때 30일 지난 휴지통 상품을 지연 정리한다(TR-4). */
+  /** 휴지통을 뺀 상품. 30일 지난 휴지통 상품의 지연 정리(TR-4)는 응답 뒤로 미룬다. */
   list(deviceId: DeviceCode): Promise<Product[]>;
   addFromLink(deviceId: DeviceCode, rawUrl: string): Promise<AddResult>;
   addFromScreenshot(deviceId: DeviceCode, input: ScreenshotInput): Promise<AddResult>;
@@ -57,10 +62,11 @@ export interface ProductService {
   setMustBuy(deviceId: DeviceCode, id: string, on: boolean): Promise<Product>;
   /** TR-1 */
   moveToTrash(deviceId: DeviceCode, id: string): Promise<Product>;
-  /** TR-3: 최근 삭제 순. */
+  /** TR-3: 최근 삭제 순. 30일 지난 상품은 정리 전이라도 빼고, 정리는 응답 뒤로 미룬다(TR-4). */
   listTrash(deviceId: DeviceCode): Promise<Product[]>;
+  /** 30일 지난 상품은 세지 않는다. 정리는 응답 뒤로 미룬다(TR-4). */
   trashCount(deviceId: DeviceCode): Promise<number>;
-  /** 저장함 화면용: 지연 정리를 한 번만 하고 상품 목록과 휴지통 개수(SAV-3)를 함께 돌려준다. */
+  /** 저장함 화면용: 상품 목록과 휴지통 개수(SAV-3, 만료 제외)를 함께 돌려준다. 지연 정리는 응답 뒤에 한 번 한다. */
   overview(deviceId: DeviceCode): Promise<{ products: Product[]; trashCount: number }>;
   /** TR-1 되돌리기·TR-3 복원. 휴지통에 없으면 NotFoundError. */
   restoreFromTrash(deviceId: DeviceCode, id: string): Promise<Product>;
@@ -85,6 +91,7 @@ function parseLink(raw: string): string {
 export function createProductService(deps: ProductServiceDeps): ProductService {
   const { repo } = deps;
   const now = deps.now ?? (() => new Date());
+  const defer = deps.defer ?? ((task) => void task());
 
   /** 휴지통이 아닌 이 기기 상품. */
   async function live(deviceId: DeviceCode, id: string): Promise<Product> {
@@ -109,6 +116,11 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
     } catch (e) {
       console.error(`[trash] 지연 정리 실패: ${e instanceof Error ? e.name : "unknown"}`);
     }
+  }
+
+  /** 조회 경로용: 지연 정리를 응답 뒤로 미룬다. purgeExpired는 던지지 않으니 실패해도 조회에 영향이 없다. */
+  function schedulePurge(deviceId: DeviceCode): void {
+    defer(() => purgeExpired(deviceId));
   }
 
   /** 분석 한 번: 한도를 먼저 보고, 끝나면 성공·실패를 기록한다(실패도 비용이 들어 센다). */
@@ -155,7 +167,7 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
 
   return {
     async list(deviceId) {
-      await purgeExpired(deviceId);
+      schedulePurge(deviceId);
       return repo.products.list(deviceId);
     },
 
@@ -255,23 +267,27 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
     },
 
     async listTrash(deviceId) {
-      await purgeExpired(deviceId);
-      return repo.products.listTrash(deviceId);
+      schedulePurge(deviceId);
+      const at = now();
+      return (await repo.products.listTrash(deviceId)).filter((p) => !p.deletedAt || !isTrashExpired(p.deletedAt, at));
     },
 
     async trashCount(deviceId) {
-      await purgeExpired(deviceId);
-      return repo.products.countTrash(deviceId);
+      schedulePurge(deviceId);
+      return repo.products.countTrash(deviceId, trashCutoffIso(now()));
     },
 
     async overview(deviceId) {
-      await purgeExpired(deviceId);
-      const [products, trashCount] = await Promise.all([repo.products.list(deviceId), repo.products.countTrash(deviceId)]);
+      schedulePurge(deviceId);
+      const [products, trashCount] = await Promise.all([
+        repo.products.list(deviceId),
+        repo.products.countTrash(deviceId, trashCutoffIso(now())),
+      ]);
       return { products, trashCount };
     },
 
     async restoreFromTrash(deviceId, id) {
-      await purgeExpired(deviceId);
+      await purgeExpired(deviceId); // 만료 상품이 복원되지 않게 먼저 정리한다(TR-4). 화면 이동 경로가 아니라 기다린다
       const p = await repo.products.restore(deviceId, id, now());
       if (!p) throw new NotFoundError();
       return p;

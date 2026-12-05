@@ -127,9 +127,14 @@ export function createMemoryRepo(): Repo {
           .sort((a, b) => b.product.deletedAt!.localeCompare(a.product.deletedAt!))
           .map(out);
       },
-      async countTrash(deviceId) {
+      async countTrash(deviceId, expiredAtOrBeforeIso) {
+        const cutoff = expiredAtOrBeforeIso === undefined ? -Infinity : Date.parse(expiredAtOrBeforeIso);
         let n = 0;
-        for (const r of products.values()) if (r.deviceId === deviceId && r.product.deletedAt !== null) n += 1;
+        for (const r of products.values()) {
+          if (r.deviceId !== deviceId || r.product.deletedAt === null) continue;
+          if (Date.parse(r.product.deletedAt) <= cutoff) continue;
+          n += 1;
+        }
         return n;
       },
       async purge(deviceId, id) {

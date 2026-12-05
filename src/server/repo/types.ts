@@ -41,7 +41,11 @@ export interface ProductRepo {
   restore(deviceId: DeviceCode, id: string, now?: Date): Promise<Product | null>;
   /** 휴지통 상품만, 최근 삭제 순(TR-3). */
   listTrash(deviceId: DeviceCode): Promise<Product[]>;
-  countTrash(deviceId: DeviceCode): Promise<number>;
+  /**
+   * 휴지통 상품 개수. expiredAtOrBeforeIso가 있으면 그 시각 이전(같은 시각 포함)에 삭제된 것은 세지 않는다
+   * (TR-4: 정리가 응답 뒤로 미뤄져도 만료 상품은 휴지통 개수에 넣지 않는다. purgeTrash와 경계가 같다).
+   */
+  countTrash(deviceId: DeviceCode, expiredAtOrBeforeIso?: string): Promise<number>;
   /**
    * 휴지통에 있는 상품 한 개를 영구 삭제한다. 저장함 상품·없는 상품·이상한 id는 null(지우지 않는다).
    * imagePath = 지운 상품의 Storage 썸네일 경로(기기 코드가 들어 있어 서버 안에서만 쓴다). 파일은 호출한 쪽이 지운다.

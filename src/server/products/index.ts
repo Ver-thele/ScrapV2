@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { getEnv } from "@/lib/env";
 import { pickExtractor } from "@/server/extractor";
 import { getRepo } from "@/server/repo";
@@ -13,5 +14,14 @@ export function getProductService(): ProductService {
     makeExtractor: (_deviceId, saveImage) =>
       pickExtractor({ ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY, EXTRACTOR: env.EXTRACTOR }, saveImage).extractor,
     limits: { perDevice: env.LIMIT_PER_DEVICE, global: env.LIMIT_GLOBAL },
+    // TR-4 지연 정리는 응답을 보낸 뒤에 한다(저장함 이동 속도). 서버 컴포넌트·라우트 핸들러 모두 지원
+    // 요청 범위 밖(테스트·스크립트)이라 after가 던지면 기다리지 않고 바로 실행한다
+    defer: (task) => {
+      try {
+        after(task);
+      } catch {
+        void task();
+      }
+    },
   });
 }
