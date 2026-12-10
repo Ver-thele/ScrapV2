@@ -113,6 +113,7 @@ analysis_log                     -- 분석 횟수 제한
   - 분석하는 라우트(/api/products POST, /api/ingest, /share, 할인 새로고침)는 export const maxDuration = 300(Vercel Hobby 최대). 모델 호출 타임아웃 60초, web_fetch 이어 받기 최대 3턴.
   - 분석 횟수 제한: 기기당 하루(KST) 40회, 전체 하루 400회. env(LIMIT_PER_DEVICE, LIMIT_GLOBAL)로 조절. 넘으면 "오늘 분석 횟수를 다 썼어요. 내일 다시 시도해 주세요."
   - wconcept.co.kr 도메인은 source = 'wconcept'.
+  - EXT-1 링크로 읽을 수 없는 쇼핑몰(쿠팡: coupang.com·coupa.ng, 네이버 쇼핑: smartstore·brand·shopping·shoppinglive.naver.com과 그 하위 도메인)은 페이지 가져오기·web_fetch를 하지 않고 바로 "<쿠팡|네이버 쇼핑>은 링크로 불러올 수 없어요. 상품 화면을 스크린샷으로 추가해 주세요."라고 알린다. 분석 횟수를 쓰지 않는다. 짧은 주소는 리다이렉트 도착지마다 다시 판정한다. (이유: 쿠팡은 Akamai가 서버 요청을 403으로 막고, 네이버 쇼핑은 robots.txt가 모든 봇을 막는다. 스크린샷 분석은 사이트와 무관하게 된다.)
   - mock 분석기는 유지한다(키 없이 개발·테스트).
 - 이전 코드의 onProductChanged(메모리 이벤트)는 옮기지 않는다. 서버리스 인스턴스끼리 공유되지 않고, 알림은 조회할 때 계산하므로 필요 없다.
 

@@ -100,6 +100,16 @@ describe("§9 POST /api/products — 링크", () => {
     await expect(service.addFromLink(device, "그냥 글자")).rejects.toBeInstanceOf(UserInputError);
   });
 
+  it("EXT-1 쿠팡·네이버 쇼핑 링크는 분석하지 않고 스크린샷 안내, 분석 횟수도 쓰지 않는다", async () => {
+    const coupang = service.addFromLink(device, "https://www.coupang.com/vp/products/7334465350");
+    await expect(coupang).rejects.toBeInstanceOf(UserInputError);
+    await expect(coupang).rejects.toThrow("쿠팡은 링크로 불러올 수 없어요. 상품 화면을 스크린샷으로 추가해 주세요.");
+    await expect(service.addFromLink(device, "https://smartstore.naver.com/a/products/1")).rejects.toThrow("네이버 쇼핑은 링크로");
+    expect(calls.link).toEqual([]);
+    expect(await repo.analysis.countSince(device, "2026-12-03T15:00:00.000Z")).toBe(0);
+    expect(await repo.products.list(device)).toHaveLength(0);
+  });
+
   it("TR-5 같은 링크를 다시 담으면 기존 상품과 duplicate, 분석은 다시 하지 않는다", async () => {
     const url = "https://www.29cm.co.kr/products/9";
     const first = await service.addFromLink(device, url);

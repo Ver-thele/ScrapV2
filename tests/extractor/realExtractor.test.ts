@@ -2,7 +2,15 @@
 import { ExtractedProductSchema } from "@/domain/product";
 import { buildContext, jsonLdPrice, parsePage } from "@/server/extractor/htmlParse";
 import type { LlmInput, LlmProduct, ProductLlm } from "@/server/extractor/llm";
-import { BlockedBySiteError, isAllowedByRobots, isPrivateAddress, fetchPage, skipsRobots } from "@/server/extractor/pageFetch";
+import {
+  BlockedBySiteError,
+  isAllowedByRobots,
+  isPrivateAddress,
+  fetchPage,
+  skipsRobots,
+  unsupportedSiteMessage,
+  UnsupportedSiteError,
+} from "@/server/extractor/pageFetch";
 import { pickExtractor } from "@/server/extractor";
 import { createRealExtractor, ExtractionError } from "@/server/extractor/realExtractor";
 
@@ -247,6 +255,50 @@ describe("사이트가 자동 접근을 막은 경우", () => {
     const ex = createRealExtractor({ llm, fetchPage: notFound, now: () => NOW });
     await expect(ex.extractFromLink("https://shop.example.com/x")).rejects.toThrow("404");
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("EXT-1 링크로 못 읽는 쇼핑몰(쿠팡·네이버 쇼핑)", () => {
+  it.each([
+    "https://www.coupang.com/vp/products/7334465350",
+    "https://m.coupang.com/vm/products/1",
+    "https://link.coupang.com/a/abc",
+    "https://coupa.ng/bXyZ",
+  ])("EXT-1 %s 는 쿠팡 안내", (u) => {
+    expect(unsupportedSiteMessage(u)).toBe("쿠팡은 링크로 불러올 수 없어요. 상품 화면을 스크린샷으로 추가해 주세요.");
+  });
+  it.each([
+    "https://smartstore.naver.com/abc/products/123",
+    "https://m.smartstore.naver.com/abc/products/123",
+    "https://brand.naver.com/abc/products/123",
+    "https://search.shopping.naver.com/catalog/123",
+    "https://shopping.naver.com/window-products/1",
+  ])("EXT-1 %s 는 네이버 쇼핑 안내", (u) => {
+    expect(unsupportedSiteMessage(u)).toBe("네이버 쇼핑은 링크로 불러올 수 없어요. 상품 화면을 스크린샷으로 추가해 주세요.");
+  });
+  it.each([
+    "https://www.musinsa.com/products/1",
+    "https://blog.naver.com/x/1",
+    "https://naver.me/abc", // 짧은 주소는 열어 보고 도착한 곳으로 판단한다
+    "https://notcoupang.com/x",
+    "https://smartstore.naver.com.evil.com/x",
+    "not a url",
+  ])("EXT-1 %s 는 해당하지 않는다", (u) => {
+    expect(unsupportedSiteMessage(u)).toBeNull();
+  });
+  it("EXT-1 fetchPage는 네트워크 요청 없이 UnsupportedSiteError를 던진다", async () => {
+    const err = await fetchPage("https://www.coupang.com/vp/products/1").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(UnsupportedSiteError);
+    expect(err).not.toBeInstanceOf(BlockedBySiteError);
+  });
+  it("EXT-1 분석기는 웹 페치로 재시도하지 않고 안내 문장을 그대로 준다", async () => {
+    const calls: string[] = [];
+    const llm = { ...fakeLlm(llmResult()), async extractFromUrl(i: { url: string; today: string }) { calls.push(i.url); return llmResult(); } };
+    const unsupported = async (u: string) => { throw new UnsupportedSiteError(unsupportedSiteMessage(u)!); };
+    const ex = createRealExtractor({ llm, fetchPage: unsupported, now: () => NOW });
+    await expect(ex.extractFromLink("https://www.coupang.com/vp/products/1")).rejects.toThrow("쿠팡은 링크로 불러올 수 없어요");
+    expect(calls).toHaveLength(0);
+    expect(llm.calls).toHaveLength(0);
   });
 });
 

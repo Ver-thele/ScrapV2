@@ -25,6 +25,38 @@ export class BlockedBySiteError extends PageFetchError {
   }
 }
 
+/**
+ * EXT-1: 링크로 읽을 수 없다고 알려진 쇼핑몰. 웹 페치로도 재시도하지 않고 바로 스크린샷을 안내한다.
+ * (BlockedBySiteError를 상속하지 않는다. 상속하면 분석기가 웹 페치로 넘긴다)
+ */
+export class UnsupportedSiteError extends PageFetchError {
+  constructor(message: string) {
+    super(message);
+    this.name = "UnsupportedSiteError";
+  }
+}
+
+/**
+ * EXT-1 쿠팡: Akamai가 우리 서버 요청을 403으로 막는다. 네이버 쇼핑: robots.txt가 * 와 ClaudeBot을 Disallow: / 로 막는다.
+ * 짧은 주소(naver.me 등)는 열어 본 뒤 리다이렉트 도착지에서 다시 판정한다.
+ */
+const UNSUPPORTED_SITES: Array<{ label: string; hosts: string[] }> = [
+  { label: "쿠팡", hosts: ["coupang.com", "coupa.ng"] },
+  { label: "네이버 쇼핑", hosts: ["smartstore.naver.com", "brand.naver.com", "shopping.naver.com", "shoppinglive.naver.com"] },
+];
+
+/** 링크로 읽을 수 없는 쇼핑몰이면 안내 문장, 아니면 null. */
+export function unsupportedSiteMessage(rawUrl: string): string | null {
+  let host: string;
+  try {
+    host = new URL(rawUrl).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  const site = UNSUPPORTED_SITES.find((s) => s.hosts.some((d) => host === d || host.endsWith("." + d)));
+  return site ? `${site.label}은 링크로 불러올 수 없어요. 상품 화면을 스크린샷으로 추가해 주세요.` : null;
+}
+
 /** robots.txt에 쓰일 우리 봇의 이름 */
 export const BOT_TOKEN = "PulseScrapBot";
 const USER_AGENT = `Mozilla/5.0 (compatible; ${BOT_TOKEN}/0.1)`;
@@ -155,6 +187,8 @@ export const fetchPage: PageFetcher = async (rawUrl) => {
   let parsed = await assertPublicHttpUrl(rawUrl);
   let url = parsed.toString();
   for (let i = 0; i <= MAX_REDIRECTS; i++) {
+    const unsupported = unsupportedSiteMessage(url);
+    if (unsupported) throw new UnsupportedSiteError(unsupported);
     if (!(await robotsAllows(parsed))) {
       throw new BlockedBySiteError("이 쇼핑몰은 자동 불러오기를 허용하지 않아요.");
     }

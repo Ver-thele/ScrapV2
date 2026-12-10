@@ -4,6 +4,7 @@ import { endOfDayKst, isYmd, startOfDayKst, todayKst } from "@/lib/kst";
 import { isTrashExpired, trashCutoffIso } from "@/lib/trash";
 import { classify } from "@/server/extractor/classifier";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from "@/server/extractor/llm";
+import { unsupportedSiteMessage } from "@/server/extractor/pageFetch";
 import type { Extractor, ScreenshotInput } from "@/server/extractor/types";
 import { DuplicateUrlError, type NewProduct, type Repo } from "@/server/repo/types";
 
@@ -176,6 +177,10 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
       await purgeExpired(deviceId); // 30일 지난 상품이 복원되지 않게(TR-4)
       const before = await existing(deviceId, url);
       if (before) return before;
+
+      // EXT-1: 링크로 못 읽는 쇼핑몰은 분석(횟수 차감) 전에 바로 안내한다
+      const unsupported = unsupportedSiteMessage(url);
+      if (unsupported) throw new UserInputError(unsupported);
 
       const extracted = await analyze(deviceId, (ex) => ex.extractFromLink(url));
       try {
