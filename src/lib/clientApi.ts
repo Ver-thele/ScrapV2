@@ -10,16 +10,29 @@ import {
 } from "@/domain/alert";
 import {
   AddProductResponseSchema,
+  ErrorCodeSchema,
   OkResponseSchema,
   TrashEmptiedResponseSchema,
   ProductListResponseSchema,
   ProductResponseSchema,
   type AddProductResponse,
+  type ErrorCode,
   type Product,
   type ProductPatch,
 } from "@/domain/product";
 
 const FALLBACK = "요청에 실패했어요. 잠시 후 다시 시도해 주세요.";
+
+/** 서버가 준 한국어 문장과, 있으면 code(SPEC §9, 예: needs_page). */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly code?: ErrorCode,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
 
 /**
  * NOTI-3: 상품·알림·일정을 바꾸는 요청이 성공하면 이 이벤트를 띄운다. 배지(AlertsProvider)가 듣고 다시 센다.
@@ -42,7 +55,8 @@ async function request<T>(input: string, init: RequestInit, parse: (v: unknown) 
   if (!res.ok) {
     if (res.status === 413) throw new Error("이미지가 너무 커요. 더 작은 이미지로 시도해 주세요.");
     const msg = body && typeof body === "object" && "error" in body && typeof body.error === "string" ? body.error : FALLBACK;
-    throw new Error(msg);
+    const code = body && typeof body === "object" && "code" in body ? ErrorCodeSchema.safeParse(body.code).data : undefined;
+    throw new ApiError(msg, code);
   }
   const value = parse(body);
   if ((init.method ?? "GET").toUpperCase() !== "GET") notifyChanged();

@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -40,27 +41,24 @@ class WebViewPageReader(
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun read(url: String): PageReadResult = withContext(Dispatchers.Main) {
-        val wv = createWebView()
+        val wv = webView ?: createWebView()
         val script = activity.assets.open("page_digest.js").bufferedReader().use { it.readText() }
         val started = SystemClock.elapsedRealtime()
         wv.loadUrl(url)
 
         var best: PageReadResult.Digest? = null
         var previousLength = -1
-        delay(1_500)
+        // 고정 대기 없이 짧은 간격으로 본다: JSON-LD·가격은 첫 HTML에 있어서 보통 1~3초면 끝난다
         while (SystemClock.elapsedRealtime() - started < PageRules.TIMEOUT_MS) {
-            val digest = evaluate(wv, script)
-            if (digest != null) {
-                val s = digest.signals
-                if (s.hasContent && (best == null || s.textLength >= best.signals.textLength)) best = digest
-                // 상품 단서가 있고 본문이 더 안 늘어나면(다 그려졌으면) 끝
-                if (s.looksLikeProduct && (s.textLength == previousLength || SystemClock.elapsedRealtime() - started > 8_000)) {
-                    log(url, "읽음", digest, started)
-                    return@withContext digest
-                }
-                previousLength = s.textLength
-            }
             delay(PageRules.POLL_MS)
+            val digest = evaluate(wv, script) ?: continue
+            val s = digest.signals
+            if (s.hasContent && (best == null || s.textLength >= best.signals.textLength)) best = digest
+            if (PageRules.isDone(s, previousLength, elapsed(started))) {
+                log(url, "읽음", digest, started)
+                return@withContext digest
+            }
+            previousLength = s.textLength
         }
         best?.let {
             if (it.signals.looksLikeProduct) {
@@ -68,10 +66,20 @@ class WebViewPageReader(
                 return@withContext it
             }
         }
-        // 단서가 부족하면(봇 확인·앱 전용 화면 등) 보이는 화면을 캡처해 스크린샷 분석으로
+        // 단서가 부족하면(봇 확인·앱 전용 화면 등) 보이는 화면을 캡처해 스크린샷 분석으로. 이때만 사진을 받는다.
+        wv.settings.blockNetworkImage = false
+        delay(CAPTURE_IMAGE_WAIT_MS)
         val jpeg = capture(wv)
         ScrapLog.i("[page] 단서 부족 → 캡처 ${if (jpeg != null) "${jpeg.size / 1024}KB" else "실패"} (${elapsed(started)}ms) best=${best?.signals}")
         if (jpeg != null) PageReadResult.Capture(jpeg, wv.url) else PageReadResult.Failed("페이지를 읽지 못했어요.")
+    }
+
+    /**
+     * WebView를 미리 만들어 둔다(첫 생성은 Chromium 초기화로 수백 ms). 서버 1차 요청과 동시에 부른다.
+     * 쇼핑몰 주소는 열지 않는다(PAGE-1: 서버가 needs_page라고 답한 뒤에만 연다).
+     */
+    suspend fun prewarm() = withContext(Dispatchers.Main) {
+        if (webView == null) createWebView()
     }
 
     override fun destroy() {
@@ -96,6 +104,8 @@ class WebViewPageReader(
             allowFileAccess = false
             allowContentAccess = false
             mediaPlaybackRequiresUserGesture = true
+            // 단서(메타·JSON-LD·본문)에는 사진이 필요 없다. 받지 않아야 페이지가 빨리 뜬다(캡처할 때만 푼다).
+            blockNetworkImage = true
             userAgentString = PageRules.browserLikeUserAgent(userAgentString)
         }
         // 쇼핑몰이 앱 WebView임을 알아보는 X-Requested-With 헤더를 끈다(지원하는 WebView에서만)
@@ -120,7 +130,10 @@ class WebViewPageReader(
     }
 
     private suspend fun evaluate(wv: WebView, script: String): PageReadResult.Digest? {
-        val raw = suspendCancellableCoroutine { cont -> wv.evaluateJavascript(script) { cont.resume(it) } }
+        // 페이지가 넘어가는 중이면 답이 안 올 수 있어서 시간을 제한한다
+        val raw = withTimeoutOrNull(EVAL_TIMEOUT_MS) {
+            suspendCancellableCoroutine { cont -> wv.evaluateJavascript(script) { if (cont.isActive) cont.resume(it) } }
+        }
         if (raw == null || raw == "null") return null
         return try {
             val obj = json.parseToJsonElement(json.decodeFromString<String>(raw)).jsonObject
@@ -155,6 +168,12 @@ class WebViewPageReader(
     }
 
     private fun elapsed(started: Long) = SystemClock.elapsedRealtime() - started
+
+    private companion object {
+        const val EVAL_TIMEOUT_MS = 2_000L
+        /** 캡처 전에 사진이 뜰 시간 */
+        const val CAPTURE_IMAGE_WAIT_MS = 1_500L
+    }
 
     private fun log(url: String, what: String, d: PageReadResult.Digest, started: Long) {
         val host = runCatching { java.net.URI(d.digest.finalUrl).host }.getOrNull()

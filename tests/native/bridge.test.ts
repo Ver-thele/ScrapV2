@@ -35,7 +35,7 @@ describe("NAT-3 브리지 규약(src/domain/native.ts)", () => {
 
   it("NAT-3 앱이 구현하는 메서드 목록(앱 BridgeHandler와 같아야 한다)", () => {
     expect(Object.keys(nativeMethods).sort()).toEqual(
-      ["getInfo", "getPermissions", "getWatchSettings", "listApps", "requestPermission", "setWatchSettings"].sort(),
+      ["addLink", "getInfo", "getPermissions", "getWatchSettings", "listApps", "requestPermission", "setWatchSettings"].sort(),
     );
   });
 });

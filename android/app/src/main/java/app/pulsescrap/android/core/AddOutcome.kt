@@ -8,7 +8,10 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /** POST /api/products 결과(SPEC §9). 문장은 서버가 쓴 한국어를 그대로 쓴다. */
 sealed interface AddOutcome {
-    data class Added(val productId: String, val name: String, val categoryMain: String, val notice: String?) : AddOutcome
+    data class Added(val productId: String, val name: String, val categoryMain: String, val notice: String?) : AddOutcome {
+        /** 서버 응답 그대로(앱 입력창 PAGE-6이 웹에 돌려준다). equals에는 넣지 않는다. */
+        var response: JsonObject? = null
+    }
     /** SPEC §14 PAGE: 서버가 링크로 못 읽는 쇼핑몰이라 기기에서 읽어 다시 보내야 한다(분석 횟수를 쓰지 않았다). */
     data class NeedsPage(val message: String) : AddOutcome
     data class Failed(val message: String, val status: Int) : AddOutcome
@@ -30,7 +33,7 @@ object ApiParsing {
             val name = product?.get("name")?.jsonPrimitive?.contentOrNull
             val main = product?.get("category")?.jsonObject?.get("main")?.jsonPrimitive?.contentOrNull
             if (id != null && name != null && main != null) {
-                return AddOutcome.Added(id, name, main, obj["notice"]?.jsonPrimitive?.contentOrNull)
+                return AddOutcome.Added(id, name, main, obj["notice"]?.jsonPrimitive?.contentOrNull).also { it.response = obj }
             }
             return AddOutcome.Failed(GENERIC_ERROR, status)
         }

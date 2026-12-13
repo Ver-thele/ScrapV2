@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AddProductResponseSchema } from "./product";
 
 /**
  * SPEC §14 NAT-3 안드로이드 앱 브리지 규약(정본). 앱의 BridgeHandler(Kotlin)가 같은 모양을 지킨다.
@@ -44,6 +45,16 @@ export const NativeInfoSchema = z.object({
 });
 export type NativeInfo = z.infer<typeof NativeInfoSchema>;
 
+/** 앱이 모르는 메서드에 답하는 문장(앱 BridgeRouter.UNSUPPORTED와 같다) */
+export const NATIVE_UNSUPPORTED = "지원하지 않는 기능이에요. 앱을 업데이트해 주세요.";
+
+/** PAGE-6 addLink 결과: added면 POST /api/products 응답 그대로, failed면 보여 줄 문장 */
+export const AddLinkResultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("added"), response: AddProductResponseSchema }),
+  z.object({ status: z.literal("failed"), message: z.string().min(1) }),
+]);
+export type AddLinkResult = z.infer<typeof AddLinkResultSchema>;
+
 const empty = z.object({});
 
 /** 메서드 → 요청 params·응답 result 스키마 */
@@ -55,6 +66,8 @@ export const nativeMethods = {
   getWatchSettings: { params: empty, result: WatchSettingsSchema },
   setWatchSettings: { params: WatchSettingsSchema, result: WatchSettingsSchema },
   listApps: { params: empty, result: z.object({ apps: z.array(InstalledAppSchema) }) },
+  /** PAGE-6: 서버가 needs_page로 답한 링크를 앱이 기기에서 읽어 담는다(http(s)만) */
+  addLink: { params: z.object({ url: z.string().max(2000) }), result: AddLinkResultSchema },
 } as const;
 export type NativeMethod = keyof typeof nativeMethods;
 export type NativeParams<M extends NativeMethod> = z.input<(typeof nativeMethods)[M]["params"]>;

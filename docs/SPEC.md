@@ -107,13 +107,15 @@ analysis_log                     -- 분석 횟수 제한
   - 메타·JSON-LD·__NEXT_DATA__·본문 → Claude 구조화 출력, JSON-LD 가격 우선, 분류표 밖이면 규칙 분류기
   - 사이트가 막으면 Anthropic web_fetch 도구로 재시도, 그래도 안 되면 "스크린샷으로 추가해 주세요"
   - 스크린샷: JPG·PNG·GIF·WEBP, 상품 사진 영역(imageBox)을 sharp로 잘라 600px WEBP
-  - 모델 이름·시스템 프롬프트·JSON 스키마는 이전 llm.ts 그대로
+  - JSON 스키마는 이전 llm.ts 그대로. 모델과 프롬프트는 아래 EXT-2·EXT-3에 따라 바꿨다.
 - 바꾸는 점:
   - 썸네일 저장소 = Supabase Storage(§5). 영구 삭제 때 같이 지운다.
   - 분석하는 라우트(/api/products POST, /api/ingest, /share, 할인 새로고침)는 export const maxDuration = 300(Vercel Hobby 최대). 모델 호출 타임아웃 60초, web_fetch 이어 받기 최대 3턴.
   - 분석 횟수 제한: 기기당 하루(KST) 40회, 전체 하루 400회. env(LIMIT_PER_DEVICE, LIMIT_GLOBAL)로 조절. 넘으면 "오늘 분석 횟수를 다 썼어요. 내일 다시 시도해 주세요."
   - wconcept.co.kr 도메인은 source = 'wconcept'.
   - EXT-1 링크로 읽을 수 없는 쇼핑몰(쿠팡: coupang.com·coupa.ng, 네이버 쇼핑: smartstore·brand·shopping·shoppinglive.naver.com과 그 하위 도메인)은 페이지 가져오기·web_fetch를 하지 않고 바로 "<쿠팡|네이버 쇼핑>은 링크로 불러올 수 없어요. 상품 화면을 스크린샷으로 추가해 주세요."라고 알린다. 분석 횟수를 쓰지 않는다. 짧은 주소는 리다이렉트 도착지마다 다시 판정한다. (이유: 쿠팡은 Akamai가 서버 요청을 403으로 막고, 네이버 쇼핑은 robots.txt가 모든 봇을 막는다. 스크린샷 분석은 사이트와 무관하게 된다.)
+  - EXT-2 옷·패션이 아닌 상품(식품·화장품·전자제품 등)도 담는다. 분류표는 그대로 두고 옷이 아니면 기타 > 기타, 계절·격식·스타일 태그는 비운다.
+  - EXT-3 분석 모델은 claude-sonnet-5-5(응답 속도). JSON-LD Product가 있으면 모델에 넘기는 본문 텍스트는 3,000자까지만(없으면 9,000자).
   - mock 분석기는 유지한다(키 없이 개발·테스트).
 - 이전 코드의 onProductChanged(메모리 이벤트)는 옮기지 않는다. 서버리스 인스턴스끼리 공유되지 않고, 알림은 조회할 때 계산하므로 필요 없다.
 
@@ -229,6 +231,7 @@ analysis_log                     -- 분석 횟수 제한
 - A1 기기에서 읽기 + 공유 받기: §14 PAGE, 서버 page·needs_page, 앱 공유 받기
 - A2 스크린샷 감지: §14 SHOT, 브리지, 웹 설정 카드·앱 고르기
 - A3 다듬기 + 배포: 릴리스 서명, "앱 받기" 카드, 문서·CHECKLIST
+- A4 앱 입력창 기기 읽기 + 모든 상품 + 속도: PAGE-6, EXT-2, EXT-3, 기기 읽기 빨리 끝내기
 - 스키마를 S0에서 다 만들어 두므로 S1 뒤의 S2·S3·S4는 브랜치를 나눠 동시에 해도 된다(셸·배지 파일만 조심).
 
 ## 13. 하지 않는 것
@@ -239,16 +242,17 @@ analysis_log                     -- 분석 횟수 제한
 - 배포: APK 직접 배포(Play 스토어 아님). applicationId app.pulsescrap.android. 기준 기기 삼성 갤럭시. 서버 주소는 빌드 설정값(기본 https://scrap-v2-seven.vercel.app).
 - NAT-1 앱 셸: 웹앱 /saved를 연다. 우리 origin 밖 링크(상품 원래 페이지 등)는 쇼핑 앱이나 브라우저로 연다. 첨부 버튼은 기기 파일 선택을 쓴다. UA 꼬리 ScrapAndroid/<버전>.
 - NAT-2 같은 저장함: 기기 코드는 웹앱이 발급한 sid 쿠키다(§4, 방식 그대로). 앱은 WebView 쿠키 저장소의 sid를 네이티브 요청에 Cookie로 싣고 웹과 같은 API를 쓴다. 이어 쓰기로 쿠키가 바뀌면 앱도 따라간다. 값은 로그·알림에 남기지 않는다.
-- NAT-3 브리지: window.ScrapNative(addWebMessageListener, 우리 origin의 메인 프레임에만). 규약 정본은 src/domain/native.ts(zod)이고 앱의 BridgeRouter가 같은 모양을 지킨다. 요청 {id, method, params} → 응답 {id, ok: true, result} | {id, ok: false, error}. 메서드(bridgeVersion 1): getInfo, getPermissions, requestPermission({kind: media|usage|notifications}), getWatchSettings, setWatchSettings({enabled, mode: ask|auto, packages}), listApps(→ {apps: [{packageName, label, shopping, icon}]}). 서버 렌더링은 UA 꼬리 "ScrapAndroid/<버전>"으로 앱인지 안다. 웹과 앱이 따로 배포되므로 하위 호환을 지키고, 모르는 메서드는 "지원하지 않는 기능이에요. 앱을 업데이트해 주세요."로 답한다.
+- NAT-3 브리지: window.ScrapNative(addWebMessageListener, 우리 origin의 메인 프레임에만). 규약 정본은 src/domain/native.ts(zod)이고 앱의 BridgeRouter가 같은 모양을 지킨다. 요청 {id, method, params} → 응답 {id, ok: true, result} | {id, ok: false, error}. 메서드(bridgeVersion 1): getInfo, getPermissions, requestPermission({kind: media|usage|notifications}), getWatchSettings, setWatchSettings({enabled, mode: ask|auto, packages}), listApps(→ {apps: [{packageName, label, shopping, icon}]}), addLink({url} → {status: added, response: POST /api/products 응답} | {status: failed, message}, PAGE-6). 서버 렌더링은 UA 꼬리 "ScrapAndroid/<버전>"으로 앱인지 안다. 웹과 앱이 따로 배포되므로 하위 호환을 지키고, 모르는 메서드는 "지원하지 않는 기능이에요. 앱을 업데이트해 주세요."로 답한다.
 - NAT-4 올리기 전 압축: 긴 변 2000px, JPEG 품질 0.85, 3.5MB 이하(§7.1과 같다).
 - NAT-5 공유 받기: 다른 앱의 공유(글·이미지 1~5장)를 받아 투명 창의 진행 시트("담는 중이에요" / "상품 페이지를 읽는 중이에요")로 담는다. 링크는 글 → 제목 순서로 첫 http(s) 주소(웹 pickSharedUrl과 같다). 성공하면 "'상의' 폴더에 담았어요 · [보러 가기]"를 보여 주고 4초 뒤 닫는다. 작업 중에 닫으면 끝까지 진행하고 결과를 알림으로 알린다. 앱으로 돌아오면 화면을 새로 고친다.
 - NAT-T1 네이티브 화면의 색·치수는 tokens.css에서 생성한 Tokens.kt·tokens_colors.xml만 쓴다(npm run gen:android-tokens, 어긋나면 테스트 실패). 폰트는 Pretendard 서브셋.
 ### 14.1 기기에서 읽기 (PAGE)
 - PAGE-1 링크를 받으면 먼저 서버로 보낸다. 서버가 code needs_page로 답하면(횟수 안 씀) 앱이 기기에서 읽는다. 막히는 쇼핑몰 목록은 서버에만 둔다.
 - PAGE-2 기기에서 읽은 페이지를 page로 보내면 서버는 그 HTML로 분석한다. 링크(url)는 사용자가 공유한 주소 그대로 저장한다. 중복·휴지통 복원(TR-5)과 횟수 제한은 링크와 같다.
-- PAGE-3 기기 읽기는 지금 숨김 방식이다: "읽는 중" 시트 뒤에 투명한 WebView를 깔고 읽는다(보여 주는 방식은 PresentationMode 상수로 바꾼다). 최대 20초. 앱 열기(intent://, 앱 스킴)는 막고 intent의 브라우저 대체 주소는 따라간다. WebView 표시(UA의 wv, X-Requested-With)는 뺀다.
+- PAGE-3 기기 읽기는 지금 숨김 방식이다: "읽는 중" 시트 뒤에 투명한 WebView를 깔고 읽는다(보여 주는 방식은 PresentationMode 상수로 바꾼다). 최대 20초. JSON-LD Product와 가격이 보이면 바로 끝내고, 아니면 본문이 더 늘지 않을 때(최대 8초) 끝낸다. 사진은 받지 않는다(캡처할 때만). 서버 1차 요청과 동시에 WebView를 미리 만들어 둔다(쇼핑몰 주소는 needs_page 뒤에만 연다). 앱 열기(intent://, 앱 스킴)는 막고 intent의 브라우저 대체 주소는 따라간다. WebView 표시(UA의 wv, X-Requested-With)는 뺀다.
 - PAGE-4 페이지에서 title·meta·JSON-LD·__NEXT_DATA__·본문 텍스트만 잘라 서버 parsePage가 읽는 HTML로 만든다. 상품 단서가 부족하면 보이는 화면을 캡처해 스크린샷으로 올린다.
 - PAGE-5 쇼핑몰 페이지는 신뢰하지 않는 데이터다. 읽는 WebView에는 브리지·우리 쿠키 API를 붙이지 않는다.
+- PAGE-6 앱 안 저장함 입력창에서도 기기에서 읽는다: 서버가 needs_page로 답하면 웹이 브리지 addLink로 넘기고, 앱은 서버 1차 요청 없이 바로 웹 화면 뒤의 숨은 WebView로 읽어 담는다(한 번에 하나). 그동안 팝업은 "상품 페이지를 읽는 중이에요". 브라우저나 addLink를 모르는 옛 앱이면 서버 문장만 보여 준다.
 ### 14.2 스크린샷 감지 (SHOT)
 - SHOT-1 MediaStore 이미지 변경을 JobScheduler 콘텐츠 트리거로 감지한다(앱이 꺼져 있어도 깨어난다, 재부팅 뒤 다시 건다). 폴더(Screenshots)나 이름(Screenshot_, 스크린샷)으로 스크린샷만 고른다. 켠 시각 이전 것은 올리지 않는다.
 - SHOT-2 찍은 순간 앞에 있던 앱은 사용 정보 접근(UsageStats)의 마지막 RESUMED 앱으로 판정한다. 시스템 UI·캡처 도구·런처·우리 앱은 뺀다.

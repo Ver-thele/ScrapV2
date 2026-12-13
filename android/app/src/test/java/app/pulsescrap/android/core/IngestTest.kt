@@ -69,3 +69,53 @@ class IngestPipelineTest {
         assertEquals(needs, IngestPipeline(FakeApi(ArrayDeque(listOf(needs)))).ingestLink("https://link.coupang.com/a/x", null) {})
     }
 }
+
+class IngestNeedsPageTest {
+    private val added = AddOutcome.Added("p1", "단백질", "기타", null)
+    private val digest = PageDigest("https://www.coupang.com/vp/products/1", "<title>x</title>")
+    private val signals = PageSignals(true, true, true, 100, "x")
+
+    private class FakeApi(val linkResult: AddOutcome) : IngestApi {
+        val linkCalls = mutableListOf<Pair<String, PageDigest?>>()
+        override suspend fun addLink(url: String, page: PageDigest?): AddOutcome { linkCalls += url to page; return linkResult }
+        override suspend fun addImage(bytes: ByteArray, mimeType: String, filename: String): AddOutcome = AddOutcome.Added("p2", "캡처", "기타", null)
+    }
+
+    private class FakeReader(val result: PageReadResult) : PageReader {
+        override suspend fun read(url: String): PageReadResult = result
+        override fun destroy() {}
+    }
+
+    @Test fun `PAGE-6 앱 입력창 링크(서버가 이미 needs_page로 답함)는 서버 1차 요청 없이 바로 기기에서 읽는다`() = runBlocking {
+        val api = FakeApi(added)
+        val steps = mutableListOf<IngestPipeline.Step>()
+        val out = IngestPipeline(api).ingestNeedsPage("https://link.coupang.com/a/x", FakeReader(PageReadResult.Digest(digest, signals))) { steps += it }
+        assertEquals(added, out)
+        assertEquals(listOf("https://link.coupang.com/a/x" to digest), api.linkCalls)
+        assertEquals(listOf(IngestPipeline.Step.READING_PAGE, IngestPipeline.Step.SENDING), steps)
+    }
+
+    @Test fun `PAGE-6 기기에서도 못 읽으면 스크린샷 안내 문장으로 실패`() = runBlocking {
+        val out = IngestPipeline(FakeApi(added)).ingestNeedsPage("https://link.coupang.com/a/x", FakeReader(PageReadResult.Failed("x"))) {}
+        assertEquals(AddOutcome.Failed(IngestPipeline.PAGE_READ_FAILED, 0), out)
+    }
+
+    @Test fun `PAGE-3 단계별 걸린 시간을 남긴다(서버·기기 읽기)`() = runBlocking {
+        var now = 0L
+        val reader = object : PageReader {
+            override suspend fun read(url: String): PageReadResult { now += 2_000; return PageReadResult.Digest(digest, signals) }
+            override fun destroy() {}
+        }
+        val api = object : IngestApi {
+            var n = 0
+            override suspend fun addLink(url: String, page: PageDigest?): AddOutcome {
+                now += if (page == null) 300 else 2_500
+                return if (n++ == 0) AddOutcome.NeedsPage("x") else added
+            }
+            override suspend fun addImage(bytes: ByteArray, mimeType: String, filename: String) = added
+        }
+        val pipeline = IngestPipeline(api, clock = { now })
+        pipeline.ingestLink("https://link.coupang.com/a/x", reader) {}
+        assertEquals("server=300ms read=2000ms server2=2500ms", pipeline.lastTimings)
+    }
+}

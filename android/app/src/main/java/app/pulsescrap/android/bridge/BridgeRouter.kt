@@ -34,6 +34,18 @@ private data class AppsResult(val apps: List<BridgeApp>)
 @Serializable
 private data class KindParams(val kind: String)
 
+@Serializable
+private data class UrlParams(val url: String)
+
+/** PAGE-6 addLink 결과. added면 POST /api/products 응답 그대로, failed면 보여 줄 문장. */
+@Serializable
+data class BridgeAddLinkResult(val status: String, val response: JsonObject? = null, val message: String? = null) {
+    companion object {
+        fun added(response: JsonObject) = BridgeAddLinkResult("added", response = response)
+        fun failed(message: String) = BridgeAddLinkResult("failed", message = message)
+    }
+}
+
 /** 기기 쪽 기능. 안드로이드 구현은 AndroidBridgeBackend, 테스트는 가짜. */
 interface BridgeBackend {
     fun info(): BridgeInfo
@@ -42,6 +54,8 @@ interface BridgeBackend {
     fun watchSettings(): BridgeWatchSettings
     fun setWatchSettings(s: BridgeWatchSettings): BridgeWatchSettings
     fun listApps(): List<BridgeApp>
+    /** PAGE-6: 서버가 needs_page로 답한 링크를 기기에서 읽어 담는다. */
+    suspend fun addLink(url: String): BridgeAddLinkResult
 }
 
 /** 요청 {id, method, params} → 응답 {id, ok, result | error}. id가 없거나 JSON이 아니면 답하지 않는다(null). */
@@ -69,6 +83,11 @@ class BridgeRouter(private val backend: BridgeBackend) {
                     json.encodeToJsonElement(backend.setWatchSettings(s.copy(packages = s.packages.distinct())))
                 }
                 "listApps" -> json.encodeToJsonElement(AppsResult(backend.listApps()))
+                "addLink" -> {
+                    val url = runCatching { json.decodeFromJsonElement(UrlParams.serializer(), params).url }.getOrNull()
+                    if (url == null || !isWebUrl(url)) throw BridgeError(BAD_REQUEST)
+                    json.encodeToJsonElement(backend.addLink(url))
+                }
                 else -> throw BridgeError(UNSUPPORTED)
             }
         }
@@ -91,5 +110,13 @@ class BridgeRouter(private val backend: BridgeBackend) {
         val PERMISSION_KINDS = setOf("media", "usage", "notifications")
         val MODES = setOf("ask", "auto")
         const val MAX_PACKAGES = 300
+        const val MAX_URL_LENGTH = 2000
+
+        /** http(s) 주소만(쇼핑몰 페이지를 여는 주소라 앱 열기·파일 스킴은 받지 않는다) */
+        fun isWebUrl(url: String): Boolean {
+            if (url.length > MAX_URL_LENGTH) return false
+            val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+            return (uri.scheme == "http" || uri.scheme == "https") && !uri.host.isNullOrEmpty()
+        }
     }
 }
