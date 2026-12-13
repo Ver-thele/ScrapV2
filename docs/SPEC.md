@@ -239,7 +239,7 @@ analysis_log                     -- 분석 횟수 제한
 - 배포: APK 직접 배포(Play 스토어 아님). applicationId app.pulsescrap.android. 기준 기기 삼성 갤럭시. 서버 주소는 빌드 설정값(기본 https://scrap-v2-seven.vercel.app).
 - NAT-1 앱 셸: 웹앱 /saved를 연다. 우리 origin 밖 링크(상품 원래 페이지 등)는 쇼핑 앱이나 브라우저로 연다. 첨부 버튼은 기기 파일 선택을 쓴다. UA 꼬리 ScrapAndroid/<버전>.
 - NAT-2 같은 저장함: 기기 코드는 웹앱이 발급한 sid 쿠키다(§4, 방식 그대로). 앱은 WebView 쿠키 저장소의 sid를 네이티브 요청에 Cookie로 싣고 웹과 같은 API를 쓴다. 이어 쓰기로 쿠키가 바뀌면 앱도 따라간다. 값은 로그·알림에 남기지 않는다.
-- NAT-3 브리지: window.ScrapNative(addWebMessageListener, 우리 origin의 메인 프레임에만). 규약 정본은 src/domain/native.ts(zod)이고 앱의 BridgeHandler가 같은 모양을 지킨다. 웹과 앱이 따로 배포되므로 하위 호환을 지키고, 모르는 메서드는 "지원하지 않는 기능이에요. 앱을 업데이트해 주세요."로 답한다.
+- NAT-3 브리지: window.ScrapNative(addWebMessageListener, 우리 origin의 메인 프레임에만). 규약 정본은 src/domain/native.ts(zod)이고 앱의 BridgeRouter가 같은 모양을 지킨다. 요청 {id, method, params} → 응답 {id, ok: true, result} | {id, ok: false, error}. 메서드(bridgeVersion 1): getInfo, getPermissions, requestPermission({kind: media|usage|notifications}), getWatchSettings, setWatchSettings({enabled, mode: ask|auto, packages}), listApps(→ {apps: [{packageName, label, shopping, icon}]}). 서버 렌더링은 UA 꼬리 "ScrapAndroid/<버전>"으로 앱인지 안다. 웹과 앱이 따로 배포되므로 하위 호환을 지키고, 모르는 메서드는 "지원하지 않는 기능이에요. 앱을 업데이트해 주세요."로 답한다.
 - NAT-4 올리기 전 압축: 긴 변 2000px, JPEG 품질 0.85, 3.5MB 이하(§7.1과 같다).
 - NAT-5 공유 받기: 다른 앱의 공유(글·이미지 1~5장)를 받아 투명 창의 진행 시트("담는 중이에요" / "상품 페이지를 읽는 중이에요")로 담는다. 링크는 글 → 제목 순서로 첫 http(s) 주소(웹 pickSharedUrl과 같다). 성공하면 "'상의' 폴더에 담았어요 · [보러 가기]"를 보여 주고 4초 뒤 닫는다. 작업 중에 닫으면 끝까지 진행하고 결과를 알림으로 알린다. 앱으로 돌아오면 화면을 새로 고친다.
 - NAT-T1 네이티브 화면의 색·치수는 tokens.css에서 생성한 Tokens.kt·tokens_colors.xml만 쓴다(npm run gen:android-tokens, 어긋나면 테스트 실패). 폰트는 Pretendard 서브셋.
@@ -254,5 +254,5 @@ analysis_log                     -- 분석 횟수 제한
 - SHOT-2 찍은 순간 앞에 있던 앱은 사용 정보 접근(UsageStats)의 마지막 RESUMED 앱으로 판정한다. 시스템 UI·캡처 도구·런처·우리 앱은 뺀다.
 - SHOT-3 사용 정보로 모르면 삼성 파일 이름 끝의 앱 이름으로 판정한다(모든 앱에 붙지는 않는다).
 - SHOT-4 사용자가 설정에서 고른 앱의 스크린샷만 처리한다. 기본은 "올리기 전에 알림으로 묻기"(썸네일 + [담기] [무시]). "바로 올리기"를 고르면 묻지 않고 올리고 결과 알림에 [되돌리기](휴지통으로)를 단다. 결과는 담기 결과 알림으로 알린다.
-- SHOT-5 설정은 웹 설정 화면의 "스크린샷 자동 담기" 카드에서 한다(앱 안에서만 보인다): 켜기, 방식, 권한 상태와 [허용하기], 앱 고르기(설치된 알려진 쇼핑 앱은 미리 체크).
+- SHOT-5 설정은 웹 설정 화면의 "스크린샷 자동 담기" 카드에서 한다(앱 안에서만 보인다): 켜기, 방식, 권한 상태와 [허용하기], 앱 고르기(설치된 알려진 쇼핑 앱은 미리 체크). 웹(앱 밖)에서는 이 카드 대신 "안드로이드 앱 받기" 카드를 보여 준다(NEXT_PUBLIC_ANDROID_APK_URL, 비어 있으면 "준비 중이에요").
 - 권한: 사진 전체 접근('일부만 허용'이면 새 스크린샷을 못 본다), 사용 정보 접근(설정 화면에서 켠다), 알림. 알려진 한계: 배터리 최적화가 강한 기기에서는 감지가 늦을 수 있다.

@@ -80,6 +80,11 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- SHOT-4 알림 버튼([담기]·[무시]·[되돌리기]). 우리 PendingIntent로만 부른다 -->
+        <receiver
+            android:name=".watch.PromptReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".watch.BootReceiver"
             android:exported="false">

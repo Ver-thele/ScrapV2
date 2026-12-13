@@ -23,7 +23,7 @@ class ScreenshotJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         scope.launch {
             try {
-                ScreenshotProcessor(applicationContext, onMatched = ScreenshotActions::onMatched).processNew()
+                ScreenshotProcessor(applicationContext, onMatched = { shot, pkg, s -> ScreenshotActions.onMatched(applicationContext, shot, pkg, s) }).processNew()
             } catch (e: Exception) {
                 ScrapLog.w("[shot] 처리 실패", e)
             } finally {

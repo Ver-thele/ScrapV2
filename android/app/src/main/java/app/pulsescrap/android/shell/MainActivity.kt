@@ -20,7 +20,18 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import app.pulsescrap.android.bridge.AndroidBridgeBackend
 import app.pulsescrap.android.bridge.NativeBridge
+import app.pulsescrap.android.bridge.PermissionRequester
+import app.pulsescrap.android.watch.Permissions
+import android.Manifest
+import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.pulsescrap.android.core.AppConfig
 import app.pulsescrap.android.core.ProductEvents
 import app.pulsescrap.android.core.ScrapLog
@@ -29,7 +40,7 @@ import app.pulsescrap.android.core.ScrapLog
  * SPEC §14 NAT-1 앱 셸: 웹앱 화면을 그대로 띄운다(하이브리드). 디자인 언어는 웹이 정본이고,
  * UI를 바꾸려면 웹만 고치면 된다. 네이티브 기능은 NativeBridge로만 웹에 연다(우리 origin 한정).
  */
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), PermissionRequester {
     private lateinit var webView: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var seenChangesAt = System.currentTimeMillis()
@@ -37,6 +48,46 @@ class MainActivity : ComponentActivity() {
     private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
         fileCallback = null
+    }
+
+    private var permissionResult: CompletableDeferred<Unit>? = null
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        permissionResult?.complete(Unit)
+        permissionResult = null
+    }
+
+    /**
+     * SHOT-5 웹 설정 카드의 [허용하기]. 시스템 창을 띄우고 닫힐 때까지 기다린다.
+     * 다시 묻지 않음 상태라 창이 바로 닫히면 앱 설정 화면을 연다. 사용 정보 접근은 설정 화면뿐이다(돌아오면 웹이 다시 읽는다).
+     */
+    override suspend fun request(kind: String) = withContext(Dispatchers.Main) {
+        val perms = when (kind) {
+            "media" -> Permissions.mediaPermissions()
+            "notifications" -> if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else null
+            else -> null
+        }
+        when {
+            kind == "usage" -> openSettings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName")), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            perms == null -> openSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName), appDetails())
+            else -> {
+                val started = SystemClock.elapsedRealtime()
+                val done = CompletableDeferred<Unit>().also { permissionResult = it }
+                permissionLauncher.launch(perms)
+                done.await()
+                val stillMissing = if (kind == "media") Permissions.media(this@MainActivity) != Permissions.Media.GRANTED else !Permissions.notifications(this@MainActivity)
+                if (stillMissing && SystemClock.elapsedRealtime() - started < INSTANT_DENY_MS) openSettings(appDetails(), null)
+            }
+        }
+    }
+
+    private fun appDetails() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+
+    private fun openSettings(intent: Intent, fallback: Intent?) {
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            fallback?.let { runCatching { startActivity(it) } }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -83,7 +134,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        NativeBridge.attach(this, webView)
+        NativeBridge.attach(webView, lifecycleScope, AndroidBridgeBackend(this, this))
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -157,6 +208,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** 이보다 빨리 닫히면 시스템이 창을 띄우지 않은 것(다시 묻지 않음) */
+        private const val INSTANT_DENY_MS = 400L
         const val EXTRA_PATH = "path"
     }
 }

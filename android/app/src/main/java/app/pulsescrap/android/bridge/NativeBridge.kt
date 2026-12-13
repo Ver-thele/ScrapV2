@@ -1,6 +1,5 @@
 package app.pulsescrap.android.bridge
 
-import android.app.Activity
 import android.net.Uri
 import android.webkit.WebView
 import androidx.webkit.JavaScriptReplyProxy
@@ -9,6 +8,10 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.pulsescrap.android.core.AppConfig
 import app.pulsescrap.android.core.ScrapLog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * SPEC §14 NAT-3 JS 브리지: 웹(src/lib/nativeBridge.ts)이 window.ScrapNative.postMessage로 요청하고
@@ -18,16 +21,20 @@ import app.pulsescrap.android.core.ScrapLog
 object NativeBridge {
     const val OBJECT_NAME = "ScrapNative"
 
-    fun attach(activity: Activity, webView: WebView) {
+    fun attach(webView: WebView, scope: CoroutineScope, backend: BridgeBackend) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             ScrapLog.w("[bridge] 이 WebView는 브리지를 지원하지 않아요")
             return
         }
-        val handler = BridgeHandler(activity)
+        val router = BridgeRouter(backend)
         WebViewCompat.addWebMessageListener(webView, OBJECT_NAME, setOf(AppConfig.origin)) { _, message: WebMessageCompat, origin: Uri, isMainFrame, reply: JavaScriptReplyProxy ->
             if (!isMainFrame || !AppConfig.isOwnOrigin(origin.toString())) return@addWebMessageListener
             val data = message.data ?: return@addWebMessageListener
-            handler.handle(data) { response -> reply.postMessage(response) }
+            scope.launch {
+                // 아이콘 만들기·설정 저장은 IO에서, 권한 창은 router 안에서 메인으로 돌아온다
+                val response = withContext(Dispatchers.Default) { router.handle(data) } ?: return@launch
+                reply.postMessage(response)
+            }
         }
     }
 }

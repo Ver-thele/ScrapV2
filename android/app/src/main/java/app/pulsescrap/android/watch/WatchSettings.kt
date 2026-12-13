@@ -27,6 +27,12 @@ class WatchSettingsStore(context: Context) {
         probe = prefs.getBoolean(K_PROBE, false),
     )
 
+    /** 아직 앱을 고른 적이 없으면 defaults(설치된 쇼핑 앱)로 채운다. 저장은 사용자가 바꿀 때 한다. */
+    fun loadOrDefault(defaults: () -> Set<String>): WatchSettings {
+        val s = load()
+        return if (prefs.contains(K_PACKAGES)) s else s.copy(packages = defaults())
+    }
+
     fun save(s: WatchSettings) {
         val wasActive = load().let { it.enabled || it.probe }
         prefs.edit()

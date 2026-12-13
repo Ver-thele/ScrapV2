@@ -7,6 +7,7 @@ import "@/styles/tokens.css";
 import "./globals.css";
 import "@/styles/saved.css";
 import "@/styles/alerts.css";
+import "@/styles/native.css";
 
 const pretendard = localFont({
   src: "../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2",

@@ -1,0 +1,169 @@
+/* SPEC §14 안드로이드 앱 전용 설정 화면 조각. 색·모양은 tokens.css 변수만 쓴다. */
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--touch);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.switch {
+  appearance: none;
+  width: 52px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--line);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s;
+  flex: none;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: transform 0.15s;
+}
+.switch:checked {
+  background: var(--primary);
+}
+.switch:checked::after {
+  transform: translateX(20px);
+}
+.switch:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.perm-list,
+.chosen-apps,
+.app-picker__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.perm-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+.perm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-input);
+  background: var(--primary-weak);
+  color: var(--text);
+}
+.perm-row__why,
+.mode-option__desc {
+  display: block;
+  font-size: 13px;
+  color: var(--sub);
+  margin-top: 2px;
+}
+
+.mode-group {
+  border: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.mode-group:disabled {
+  opacity: 0.5;
+}
+.mode-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: var(--touch);
+  padding: 8px 0;
+  color: var(--text);
+}
+.mode-option input {
+  margin-top: 3px;
+  accent-color: var(--primary);
+}
+
+.watch-apps {
+  display: grid;
+  gap: 8px;
+}
+.chosen-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chosen-apps__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.app-picker {
+  display: grid;
+  gap: 8px;
+}
+.app-picker__list {
+  max-height: 360px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+}
+.app-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--touch);
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+}
+.app-picker__list li:last-child .app-row {
+  border-bottom: 0;
+}
+.app-row__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex: none;
+}
+.chosen-apps .app-row__icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+.app-row__icon--blank {
+  background: var(--bg);
+}
+.app-row__label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.app-row__tag {
+  font-size: 12px;
+}
+.app-row input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+}
