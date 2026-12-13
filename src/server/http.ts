@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { NoDeviceError } from "@/server/currentDevice";
-import { PageFetchError } from "@/server/extractor/pageFetch";
+import { PageFetchError, UnsupportedSiteError } from "@/server/extractor/pageFetch";
 import { ExtractionError, SiteBlockedError } from "@/server/extractor/realExtractor";
 import type { ErrorCode } from "@/domain/product";
 import { LimitExceededError, NeedsPageError, NotFoundError, UserInputError } from "@/server/products/service";
@@ -29,7 +29,8 @@ export function describeError(
 ): { status: number; message: string; code?: ErrorCode } {
   // SPEC §14 PAGE-1: 앱이 기기에서 읽어 다시 보내라는 신호. 웹은 문장만 보여 준다.
   if (e instanceof NeedsPageError) return { status: 400, message: e.message, code: "needs_page" };
-  if (e instanceof SiteBlockedError) return { status: 422, message: e.message, code: "needs_page" };
+  // 짧은 주소(naver.me 등)는 리다이렉트 끝에서야 EXT-1 쇼핑몰로 판정된다
+  if (e instanceof SiteBlockedError || e instanceof UnsupportedSiteError) return { status: 422, message: e.message, code: "needs_page" };
   if (e instanceof UserInputError) return { status: 400, message: e.message };
   if (e instanceof NotFoundError) return { status: 404, message: e.message };
   if (e instanceof LimitExceededError) return { status: 429, message: e.message };

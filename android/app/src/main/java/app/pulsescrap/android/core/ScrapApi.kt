@@ -20,16 +20,16 @@ import java.util.concurrent.TimeUnit
 class ScrapApi(
     private val client: OkHttpClient = defaultClient,
     private val sid: () -> String? = DeviceSession::sid,
-) {
+) : IngestApi {
     @Serializable
     private data class AddLinkBody(val url: String, val page: PageDigest? = null)
 
-    suspend fun addLink(url: String, page: PageDigest? = null): AddOutcome {
+    override suspend fun addLink(url: String, page: PageDigest?): AddOutcome {
         val body = json.encodeToString(AddLinkBody.serializer(), AddLinkBody(url, page))
         return post("/api/products", body.toRequestBody(JSON))
     }
 
-    suspend fun addImage(bytes: ByteArray, mimeType: String, filename: String): AddOutcome {
+    override suspend fun addImage(bytes: ByteArray, mimeType: String, filename: String): AddOutcome {
         val body = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
             .addFormDataPart("file", filename, bytes.toRequestBody(mimeType.toMediaType()))

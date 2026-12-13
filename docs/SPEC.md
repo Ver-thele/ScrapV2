@@ -187,7 +187,7 @@ analysis_log                     -- 분석 횟수 제한
 - GET /api/products?folder=<대분류 | mustbuy>&sub=<소분류>
 - POST /api/products  JSON {url, page?} | multipart file → 201 {product, notice?: 'restored' | 'duplicate'}
   - page = {finalUrl: http(s) 주소, html: 500KB 이하}: 안드로이드 앱이 기기에서 읽은 페이지(§14 PAGE). 있으면 서버는 아무것도 가져오지 않고 그 HTML로 분석한다.
-  - 오류 본문에 code?: 'needs_page'가 붙을 수 있다: EXT-1 쇼핑몰 링크만 왔을 때(400, 횟수 안 씀), 서버가 막혀 웹 페치도 실패했을 때(422). 웹은 문장만 보여 주고, 앱은 기기에서 읽어 page와 함께 다시 보낸다.
+  - 오류 본문에 code?: 'needs_page'가 붙을 수 있다: EXT-1 쇼핑몰 링크만 왔을 때(400, 횟수 안 씀), 짧은 주소(naver.me 등)가 EXT-1 쇼핑몰로 이어졌을 때·서버가 막혀 웹 페치도 실패했을 때(422). 웹은 문장만 보여 주고, 앱은 기기에서 읽어 page와 함께 다시 보낸다.
 - PATCH /api/products/:id  {status} | {refreshDiscount: true} | {discountEndsOn: 'YYYY-MM-DD' | null} | {mustBuy: boolean}
 - DELETE /api/products/:id → 휴지통으로
 - GET /api/trash · POST /api/trash/:id/restore · DELETE /api/trash/:id · DELETE /api/trash
@@ -241,6 +241,7 @@ analysis_log                     -- 분석 횟수 제한
 - NAT-2 같은 저장함: 기기 코드는 웹앱이 발급한 sid 쿠키다(§4, 방식 그대로). 앱은 WebView 쿠키 저장소의 sid를 네이티브 요청에 Cookie로 싣고 웹과 같은 API를 쓴다. 이어 쓰기로 쿠키가 바뀌면 앱도 따라간다. 값은 로그·알림에 남기지 않는다.
 - NAT-3 브리지: window.ScrapNative(addWebMessageListener, 우리 origin의 메인 프레임에만). 규약 정본은 src/domain/native.ts(zod)이고 앱의 BridgeHandler가 같은 모양을 지킨다. 웹과 앱이 따로 배포되므로 하위 호환을 지키고, 모르는 메서드는 "지원하지 않는 기능이에요. 앱을 업데이트해 주세요."로 답한다.
 - NAT-4 올리기 전 압축: 긴 변 2000px, JPEG 품질 0.85, 3.5MB 이하(§7.1과 같다).
+- NAT-5 공유 받기: 다른 앱의 공유(글·이미지 1~5장)를 받아 투명 창의 진행 시트("담는 중이에요" / "상품 페이지를 읽는 중이에요")로 담는다. 링크는 글 → 제목 순서로 첫 http(s) 주소(웹 pickSharedUrl과 같다). 성공하면 "'상의' 폴더에 담았어요 · [보러 가기]"를 보여 주고 4초 뒤 닫는다. 작업 중에 닫으면 끝까지 진행하고 결과를 알림으로 알린다. 앱으로 돌아오면 화면을 새로 고친다.
 - NAT-T1 네이티브 화면의 색·치수는 tokens.css에서 생성한 Tokens.kt·tokens_colors.xml만 쓴다(npm run gen:android-tokens, 어긋나면 테스트 실패). 폰트는 Pretendard 서브셋.
 ### 14.1 기기에서 읽기 (PAGE)
 - PAGE-1 링크를 받으면 먼저 서버로 보낸다. 서버가 code needs_page로 답하면(횟수 안 씀) 앱이 기기에서 읽는다. 막히는 쇼핑몰 목록은 서버에만 둔다.

@@ -22,6 +22,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import app.pulsescrap.android.bridge.NativeBridge
 import app.pulsescrap.android.core.AppConfig
+import app.pulsescrap.android.core.ProductEvents
 import app.pulsescrap.android.core.ScrapLog
 
 /**
@@ -31,6 +32,7 @@ import app.pulsescrap.android.core.ScrapLog
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var seenChangesAt = System.currentTimeMillis()
 
     private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
@@ -102,6 +104,15 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 공유·스크린샷으로 앱 밖에서 담았으면 화면을 새로 고친다
+        if (ProductEvents.changedAt > seenChangesAt) {
+            seenChangesAt = ProductEvents.changedAt
+            webView.reload()
+        }
     }
 
     override fun onPause() {
