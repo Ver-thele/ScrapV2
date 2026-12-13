@@ -12,7 +12,7 @@ import {
   UnsupportedSiteError,
 } from "@/server/extractor/pageFetch";
 import { pickExtractor } from "@/server/extractor";
-import { createRealExtractor, ExtractionError } from "@/server/extractor/realExtractor";
+import { createRealExtractor, ExtractionError, SiteBlockedError } from "@/server/extractor/realExtractor";
 
 const NOW = new Date("2026-11-30T03:00:00.000Z"); // 한국 시간 11/30 12:00
 
@@ -308,5 +308,37 @@ describe("분석기 선택", () => {
     expect(pickExtractor({ ANTHROPIC_API_KEY: "  " }).mode).toBe("mock");
     expect(pickExtractor({ ANTHROPIC_API_KEY: "sk-test" }).mode).toBe("real");
     expect(pickExtractor({ ANTHROPIC_API_KEY: "sk-test", EXTRACTOR: "mock" }).mode).toBe("mock");
+  });
+});
+
+describe("PAGE 기기(안드로이드 앱)에서 읽은 페이지 분석", () => {
+  it("PAGE-5 extractFromPage는 아무것도 가져오지 않고 받은 HTML로 분석한다(JSON-LD 가격 우선)", async () => {
+    const llm = fakeLlm(llmResult());
+    const fetched: string[] = [];
+    const ex = createRealExtractor({ llm, fetchPage: async (u) => { fetched.push(u); throw new Error("부르면 안 돼요"); }, now: () => NOW });
+    const p = await ex.extractFromPage({ url: "https://link.coupang.com/a/abc", finalUrl: "https://m.coupang.com/vm/products/1", html: HTML });
+    expect(fetched).toHaveLength(0);
+    expect(p.url).toBe("https://link.coupang.com/a/abc");
+    expect(p.source).toBe("other");
+    expect(p.price).toBe(59000);
+    expect(llm.calls[0]!.text).toContain("URL: https://m.coupang.com/vm/products/1");
+  });
+
+  it("PAGE-5 단서가 없는 페이지(봇 확인 화면 등)는 모델을 부르지 않고 실패", async () => {
+    const llm = fakeLlm(llmResult());
+    const ex = createRealExtractor({ llm, now: () => NOW });
+    await expect(
+      ex.extractFromPage({ url: "https://www.coupang.com/vp/products/1", finalUrl: "https://www.coupang.com/vp/products/1", html: "<title>Access Denied</title>" }),
+    ).rejects.toBeInstanceOf(ExtractionError);
+    expect(llm.calls).toHaveLength(0);
+  });
+
+  it("PAGE-1 서버가 막혀 웹 페치까지 실패하면 SiteBlockedError(기기에서 읽기 신호)", async () => {
+    const llm = { ...fakeLlm(llmResult()), async extractFromUrl() { throw new Error("blocked"); } };
+    const blocked = async () => { throw new BlockedBySiteError("막힘"); };
+    const ex = createRealExtractor({ llm, fetchPage: blocked, now: () => NOW });
+    const err = await ex.extractFromLink("https://shop.example.com/p/1").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SiteBlockedError);
+    expect(err).toBeInstanceOf(ExtractionError);
   });
 });

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- 디버그 빌드 전용 진단 화면(G1 검증). adb shell am start -n app.pulsescrap.android/.debug.DiagnosticActivity -->
+        <activity
+            android:name=".debug.DiagnosticActivity"
+            android:exported="true"
+            android:label="스크랩 진단" />
+    </application>
+</manifest>

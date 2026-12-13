@@ -2,8 +2,9 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { NoDeviceError } from "@/server/currentDevice";
 import { PageFetchError } from "@/server/extractor/pageFetch";
-import { ExtractionError } from "@/server/extractor/realExtractor";
-import { LimitExceededError, NotFoundError, UserInputError } from "@/server/products/service";
+import { ExtractionError, SiteBlockedError } from "@/server/extractor/realExtractor";
+import type { ErrorCode } from "@/domain/product";
+import { LimitExceededError, NeedsPageError, NotFoundError, UserInputError } from "@/server/products/service";
 import { RepoError } from "@/server/repo/types";
 
 export const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -21,7 +22,14 @@ export const ANALYSIS_ERROR = "상품을 분석하지 못했어요. 잠시 후 �
  * 로그에는 오류 이름만 남긴다(메시지에 키·기기 코드가 섞일 수 있다).
  * /share·/api/ingest처럼 상태 코드 대신 문장만 쓰는 곳도 이 함수를 쓴다.
  */
-export function describeError(e: unknown, tag: string, opts: { analyzing?: boolean } = {}): { status: number; message: string } {
+export function describeError(
+  e: unknown,
+  tag: string,
+  opts: { analyzing?: boolean } = {},
+): { status: number; message: string; code?: ErrorCode } {
+  // SPEC §14 PAGE-1: 앱이 기기에서 읽어 다시 보내라는 신호. 웹은 문장만 보여 준다.
+  if (e instanceof NeedsPageError) return { status: 400, message: e.message, code: "needs_page" };
+  if (e instanceof SiteBlockedError) return { status: 422, message: e.message, code: "needs_page" };
   if (e instanceof UserInputError) return { status: 400, message: e.message };
   if (e instanceof NotFoundError) return { status: 404, message: e.message };
   if (e instanceof LimitExceededError) return { status: 429, message: e.message };
@@ -32,8 +40,8 @@ export function describeError(e: unknown, tag: string, opts: { analyzing?: boole
   return opts.analyzing ? { status: 502, message: ANALYSIS_ERROR } : { status: 500, message: GENERIC_ERROR };
 }
 
-/** 오류 → {error: 한국어 문장} (SPEC §9). */
+/** 오류 → {error: 한국어 문장, code?} (SPEC §9). */
 export function errorResponse(e: unknown, tag: string, opts: { analyzing?: boolean } = {}) {
-  const { status, message } = describeError(e, tag, opts);
-  return json({ error: message }, status);
+  const { status, message, code } = describeError(e, tag, opts);
+  return json(code ? { error: message, code } : { error: message }, status);
 }

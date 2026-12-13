@@ -197,3 +197,16 @@ Supabase
 - [ ] 네이버 앱 공유의 짧은 주소(naver.me)로 담아도 같은 네이버 쇼핑 안내가 뜬다
 - [ ] 안드로이드에서 쿠팡 앱 → 공유 → 스크랩이면 저장함에 같은 안내 토스트가 뜬다. 아이폰 단축어면 알림으로 뜬다
 - [ ] 쿠팡·네이버 상품 화면 스크린샷을 올리면 상품명·가격·사진이 채워져 담긴다(옷이 아니면 기타 폴더)
+
+## A0 안드로이드 앱 골격 + 실기기 관문(G1)
+
+준비: `cd android && ./gradlew assembleDebug`(JAVA_HOME = Android Studio JBR), 갤럭시 USB 디버깅, `adb install -r app/build/outputs/apk/debug/app-debug.apk`
+- [x] (G1-a) 앱을 열면 웹앱 저장함이 뜨고, 진단 화면 `--es probe session`이 "sid 쿠키 있음"과 저장함 상품 수를 보여 준다 (2026-12-14, SM-S908N·Android 16)
+- [x] (G1-b) 진단 `--es probe page --es url <쿠팡 link.coupang.com 링크>` → jsonLdProduct·가격을 찾는다(약 6초) (2026-12-14)
+- [x] (G1-b) 같은 방법으로 네이버 naver.me 짧은 주소 → 브랜드스토어에서 jsonLdProduct·가격을 찾는다(약 5초) (2026-12-14)
+- [x] (G1-c) 진단 `--es probe watch --es packages com.coupang.mobile` 뒤 쿠팡 앱에서 스크린샷 → logcat `[shot] app=com.coupang.mobile via=usage matched=true`가 1초 안에 뜬다 (2026-12-14)
+- [x] (G1-c) 앱 프로세스를 죽인(`adb shell am kill`) 뒤 무신사에서 스크린샷 → 앱이 깨어나 `app=com.musinsa.store matched=false` (2026-12-14)
+- [ ] 기기가 다크 모드여도 앱 상단 상태 표시줄 아이콘이 어둡게(잘 보이게) 나온다
+- [ ] 앱에서 저장함 입력창의 클립 버튼 → 기기 사진 선택 → 담긴다
+- [ ] 상품 카드 사진을 누르면 앱 밖(쇼핑 앱이나 브라우저)에서 원래 페이지가 열린다. 뒤로가기로 앱에 돌아온다
+- [ ] 앱 설정 화면의 기기 코드가 같은 폰 크롬 웹앱의 코드와 다르면, 이어 쓰기 링크로 맞춘 뒤 양쪽 저장함이 같다

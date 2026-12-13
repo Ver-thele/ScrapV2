@@ -38,6 +38,10 @@ function extractor(saveImage: (webp: Uint8Array) => Promise<string>): Extractor 
       linkCalls.push(url);
       return inner.extractFromLink(url);
     },
+    async extractFromPage(input) {
+      linkCalls.push(input.url);
+      return inner.extractFromPage(input);
+    },
     async extractFromScreenshot(input) {
       const p = await inner.extractFromScreenshot(input);
       if (!p.imagePath) p.imagePath = await saveImage(new Uint8Array([9, 9]));

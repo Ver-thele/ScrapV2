@@ -1,0 +1,151 @@
+package app.pulsescrap.android.shell
+
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import app.pulsescrap.android.bridge.NativeBridge
+import app.pulsescrap.android.core.AppConfig
+import app.pulsescrap.android.core.ScrapLog
+
+/**
+ * SPEC §14 NAT-1 앱 셸: 웹앱 화면을 그대로 띄운다(하이브리드). 디자인 언어는 웹이 정본이고,
+ * UI를 바꾸려면 웹만 고치면 된다. 네이티브 기능은 NativeBridge로만 웹에 연다(우리 origin 한정).
+ */
+class MainActivity : ComponentActivity() {
+    private lateinit var webView: WebView
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+
+    private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
+        fileCallback = null
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // 웹 화면은 밝은 바탕 하나뿐이라, 기기가 다크 모드여도 시스템 바 아이콘을 어둡게 둔다
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
+
+        val root = FrameLayout(this)
+        webView = WebView(this)
+        root.addView(webView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        setContentView(root)
+        // 시스템 바·키보드만큼 안쪽으로. 웹은 env(safe-area-*)가 0이 되어 두 번 비우지 않는다.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            WindowInsetsCompat.CONSUMED
+        }
+
+        CookieManager.getInstance().setAcceptCookie(true)
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = true
+            setSupportMultipleWindows(false)
+            userAgentString = "$userAgentString ${AppConfig.userAgentSuffix}"
+        }
+        webView.webViewClient = ShellClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                return try {
+                    fileChooser.launch(params.createIntent())
+                    true
+                } catch (e: ActivityNotFoundException) {
+                    fileCallback = null
+                    false
+                }
+            }
+        }
+        NativeBridge.attach(this, webView)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webView.canGoBack()) webView.goBack() else finish()
+            }
+        })
+
+        if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
+            webView.loadUrl(AppConfig.url(pathFrom(intent) ?: "/saved"))
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pathFrom(intent)?.let { webView.loadUrl(AppConfig.url(it)) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        webView.saveState(outState)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        CookieManager.getInstance().flush()
+    }
+
+    override fun onDestroy() {
+        webView.destroy()
+        super.onDestroy()
+    }
+
+    /** 알림 등에서 연 경로. 우리 사이트 안의 경로만 받는다. */
+    private fun pathFrom(intent: Intent?): String? =
+        intent?.getStringExtra(EXTRA_PATH)?.takeIf { it.startsWith("/") && !it.startsWith("//") }
+
+    private inner class ShellClient : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val url = request.url.toString()
+            if (AppConfig.isOwnOrigin(url)) return false
+            openExternal(url) // 상품 원래 페이지 등: 쇼핑 앱이나 브라우저에서 연다
+            return true
+        }
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            ScrapLog.w("[shell] 렌더러가 종료돼 화면을 다시 만들어요")
+            recreate()
+            return true
+        }
+    }
+
+    private fun openExternal(url: String) {
+        try {
+            val intent = if (url.startsWith("intent:")) Intent.parseUri(url, Intent.URI_INTENT_SCHEME) else Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            intent.addCategory(Intent.CATEGORY_BROWSABLE)
+            intent.component = null
+            intent.selector = null
+            startActivity(intent)
+        } catch (e: Exception) {
+            ScrapLog.w("[shell] 외부 링크를 열지 못했어요", e)
+        }
+    }
+
+    companion object {
+        const val EXTRA_PATH = "path"
+    }
+}

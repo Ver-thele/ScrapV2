@@ -1,4 +1,4 @@
-import type { Extractor, ScreenshotInput } from "./types";
+import type { Extractor, PageInput, ScreenshotInput } from "./types";
 import {
   CategorySchema,
   ExtractedProductSchema,
@@ -16,6 +16,17 @@ export class ExtractionError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "ExtractionError";
+  }
+}
+
+/**
+ * 사이트가 우리 서버를 막았고 웹 페치로도 못 읽었다. 문장은 웹과 같은 "스크린샷으로 추가해 주세요"이고,
+ * 안드로이드 앱에는 code needs_page로 "기기에서 읽어 다시 보내기" 신호가 된다(SPEC §14).
+ */
+export class SiteBlockedError extends ExtractionError {
+  constructor(message: string) {
+    super(message);
+    this.name = "SiteBlockedError";
   }
 }
 
@@ -106,13 +117,13 @@ export function createRealExtractor(deps: RealExtractorDeps): Extractor {
     try {
       llm = await deps.llm.extractFromUrl!({ url, today: todayKst(t) });
     } catch {
-      throw new ExtractionError(BLOCKED_HELP);
+      throw new SiteBlockedError(BLOCKED_HELP);
     }
     try {
       return toExtracted(llm, { source: sourceOf(url), url, knownPrice: null, fallbackImage: null, now: t });
     } catch (e) {
       // 페이지를 못 읽어서 상품 정보가 비어 있는 경우도 "막힘" 안내로 통일
-      if (e instanceof ExtractionError && !llm.isProductPage) throw new ExtractionError(BLOCKED_HELP);
+      if (e instanceof ExtractionError && !llm.isProductPage) throw new SiteBlockedError(BLOCKED_HELP);
       throw e;
     }
   }
@@ -124,11 +135,15 @@ export function createRealExtractor(deps: RealExtractorDeps): Extractor {
     } catch (e) {
       if (e instanceof BlockedBySiteError) {
         if (deps.llm.extractFromUrl) return viaWebFetch(url);
-        throw new ExtractionError(BLOCKED_HELP);
+        throw new SiteBlockedError(BLOCKED_HELP);
       }
       throw e;
     }
-    const { finalUrl, html } = fetched;
+    return fromHtml(url, fetched.finalUrl, fetched.html);
+  }
+
+  /** 받은 HTML로 분석한다. 서버가 가져온 페이지와 앱이 기기에서 읽은 페이지(PAGE)가 같은 길을 쓴다. */
+  async function fromHtml(url: string, finalUrl: string, html: string): Promise<ExtractedProduct> {
     const page = parsePage(html);
     if (!page.jsonLdProduct && !page.og["og:title"] && !page.embeddedJson && page.text.length < 200) {
       throw new ExtractionError("페이지에서 상품 정보를 읽지 못했어요(로그인이 필요하거나 앱 전용 페이지일 수 있어요). 스크린샷으로 추가해 보세요.");
@@ -146,6 +161,8 @@ export function createRealExtractor(deps: RealExtractorDeps): Extractor {
 
   return {
     extractFromLink: fromLink,
+
+    extractFromPage: ({ url, finalUrl, html }: PageInput) => fromHtml(url, finalUrl, html),
 
     async extractFromScreenshot(input: ScreenshotInput) {
       if (!(IMAGE_TYPES as readonly string[]).includes(input.mimeType)) {

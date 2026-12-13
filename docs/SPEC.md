@@ -19,7 +19,7 @@
 - Vertical slice: 슬라이스마다 기능 + 데이터 + 화면 + 배포까지 완주한다.
 - Mock first: ANTHROPIC_API_KEY가 없거나 EXTRACTOR=mock이면 mock 분석기. 화면에 "데모 모드"를 표시한다.
 - 개인정보를 받지 않는다: 이름·이메일·전화번호·로그인 없음.
-- One-way door(바꾸기 전에 사람에게 묻는다): DB 스키마, 기기 코드 방식과 쿠키 이름, /api/ingest 요청·응답 형식(배포된 단축어가 의존), 공유 대상 경로 /share, 카테고리 분류표, 휴지통 보관 기간.
+- One-way door(바꾸기 전에 사람에게 묻는다): DB 스키마, 기기 코드 방식과 쿠키 이름, /api/ingest 요청·응답 형식(배포된 단축어가 의존), 공유 대상 경로 /share, 카테고리 분류표, 휴지통 보관 기간, 안드로이드 applicationId(app.pulsescrap.android)와 서명 키, 설치된 앱이 의존하는 API 형식(POST /api/products의 page·code)과 브리지 규약(하위 호환만 허용, §14).
 - Two-way door(상수로 빼 두고 자유롭게 바꾼다): 문구, 색, 정렬, 임계값(일수·시간·횟수).
 
 ## 3. 날짜·시간
@@ -185,7 +185,9 @@ analysis_log                     -- 분석 횟수 제한
 - GET /api/me → {code, mode: 'real' | 'mock'}
 - POST /api/link {code} → 쿠키 교체(형식 검사, 없는 코드면 404)
 - GET /api/products?folder=<대분류 | mustbuy>&sub=<소분류>
-- POST /api/products  JSON {url} | multipart file → 201 {product, notice?: 'restored' | 'duplicate'}
+- POST /api/products  JSON {url, page?} | multipart file → 201 {product, notice?: 'restored' | 'duplicate'}
+  - page = {finalUrl: http(s) 주소, html: 500KB 이하}: 안드로이드 앱이 기기에서 읽은 페이지(§14 PAGE). 있으면 서버는 아무것도 가져오지 않고 그 HTML로 분석한다.
+  - 오류 본문에 code?: 'needs_page'가 붙을 수 있다: EXT-1 쇼핑몰 링크만 왔을 때(400, 횟수 안 씀), 서버가 막혀 웹 페치도 실패했을 때(422). 웹은 문장만 보여 주고, 앱은 기기에서 읽어 page와 함께 다시 보낸다.
 - PATCH /api/products/:id  {status} | {refreshDiscount: true} | {discountEndsOn: 'YYYY-MM-DD' | null} | {mustBuy: boolean}
 - DELETE /api/products/:id → 휴지통으로
 - GET /api/trash · POST /api/trash/:id/restore · DELETE /api/trash/:id · DELETE /api/trash
@@ -223,7 +225,33 @@ analysis_log                     -- 분석 횟수 제한
 - S3 알림 + 정리 카드: §8.3의 MB-3~MB-6, §8.5, §8.6, §8.7
 - S4 휴대폰 공유 + 기기 연결: §7.2, §7.3, §4 이어 쓰기, §8.8, docs/IOS_SHORTCUT.md
 - S5 다듬기 + 최종 확인: 360px·1280px 점검, 빈·로딩·오류 상태, 토큰 밖 색 정리, CHECKLIST 전체
+- A0 안드로이드 골격 + 실기기 관문(G1): 앱 셸, sid 연동, 토큰 생성, 기기 읽기·스크린샷 감지 진단
+- A1 기기에서 읽기 + 공유 받기: §14 PAGE, 서버 page·needs_page, 앱 공유 받기
+- A2 스크린샷 감지: §14 SHOT, 브리지, 웹 설정 카드·앱 고르기
+- A3 다듬기 + 배포: 릴리스 서명, "앱 받기" 카드, 문서·CHECKLIST
 - 스키마를 S0에서 다 만들어 두므로 S1 뒤의 S2·S3·S4는 브랜치를 나눠 동시에 해도 된다(셸·배지 파일만 조심).
 
 ## 13. 하지 않는 것
-로그인, 이메일·푸시 알림, 서버 스케줄러(크론), 텔레그램·카카오, 가격 자동 주기 갱신, 사용법·인터뷰 체크리스트 문서(별도 작업), 다국어.
+로그인, 이메일·푸시 알림(서버 푸시. 안드로이드 앱이 기기에서 띄우는 로컬 알림은 §14), 서버 스케줄러(크론), 텔레그램·카카오, 가격 자동 주기 갱신, 사용법·인터뷰 체크리스트 문서(별도 작업), 다국어.
+
+## 14. 안드로이드 앱 (웹앱의 확장판)
+- 구조: 하이브리드. 앱(android/, Kotlin)은 웹앱 화면을 WebView로 그대로 띄운다. 디자인 언어의 정본은 웹이고, UI를 바꾸려면 웹만 고친다. 네이티브는 웹으로 못 하는 기능(공유 받기, 기기에서 페이지 읽기, 스크린샷 감지, 권한)만 맡고 JS 브리지로 웹에 연다.
+- 배포: APK 직접 배포(Play 스토어 아님). applicationId app.pulsescrap.android. 기준 기기 삼성 갤럭시. 서버 주소는 빌드 설정값(기본 https://scrap-v2-seven.vercel.app).
+- NAT-1 앱 셸: 웹앱 /saved를 연다. 우리 origin 밖 링크(상품 원래 페이지 등)는 쇼핑 앱이나 브라우저로 연다. 첨부 버튼은 기기 파일 선택을 쓴다. UA 꼬리 ScrapAndroid/<버전>.
+- NAT-2 같은 저장함: 기기 코드는 웹앱이 발급한 sid 쿠키다(§4, 방식 그대로). 앱은 WebView 쿠키 저장소의 sid를 네이티브 요청에 Cookie로 싣고 웹과 같은 API를 쓴다. 이어 쓰기로 쿠키가 바뀌면 앱도 따라간다. 값은 로그·알림에 남기지 않는다.
+- NAT-3 브리지: window.ScrapNative(addWebMessageListener, 우리 origin의 메인 프레임에만). 규약 정본은 src/domain/native.ts(zod)이고 앱의 BridgeHandler가 같은 모양을 지킨다. 웹과 앱이 따로 배포되므로 하위 호환을 지키고, 모르는 메서드는 "지원하지 않는 기능이에요. 앱을 업데이트해 주세요."로 답한다.
+- NAT-4 올리기 전 압축: 긴 변 2000px, JPEG 품질 0.85, 3.5MB 이하(§7.1과 같다).
+- NAT-T1 네이티브 화면의 색·치수는 tokens.css에서 생성한 Tokens.kt·tokens_colors.xml만 쓴다(npm run gen:android-tokens, 어긋나면 테스트 실패). 폰트는 Pretendard 서브셋.
+### 14.1 기기에서 읽기 (PAGE)
+- PAGE-1 링크를 받으면 먼저 서버로 보낸다. 서버가 code needs_page로 답하면(횟수 안 씀) 앱이 기기에서 읽는다. 막히는 쇼핑몰 목록은 서버에만 둔다.
+- PAGE-2 기기에서 읽은 페이지를 page로 보내면 서버는 그 HTML로 분석한다. 링크(url)는 사용자가 공유한 주소 그대로 저장한다. 중복·휴지통 복원(TR-5)과 횟수 제한은 링크와 같다.
+- PAGE-3 기기 읽기는 지금 숨김 방식이다: "읽는 중" 시트 뒤에 투명한 WebView를 깔고 읽는다(보여 주는 방식은 PresentationMode 상수로 바꾼다). 최대 20초. 앱 열기(intent://, 앱 스킴)는 막고 intent의 브라우저 대체 주소는 따라간다. WebView 표시(UA의 wv, X-Requested-With)는 뺀다.
+- PAGE-4 페이지에서 title·meta·JSON-LD·__NEXT_DATA__·본문 텍스트만 잘라 서버 parsePage가 읽는 HTML로 만든다. 상품 단서가 부족하면 보이는 화면을 캡처해 스크린샷으로 올린다.
+- PAGE-5 쇼핑몰 페이지는 신뢰하지 않는 데이터다. 읽는 WebView에는 브리지·우리 쿠키 API를 붙이지 않는다.
+### 14.2 스크린샷 감지 (SHOT)
+- SHOT-1 MediaStore 이미지 변경을 JobScheduler 콘텐츠 트리거로 감지한다(앱이 꺼져 있어도 깨어난다, 재부팅 뒤 다시 건다). 폴더(Screenshots)나 이름(Screenshot_, 스크린샷)으로 스크린샷만 고른다. 켠 시각 이전 것은 올리지 않는다.
+- SHOT-2 찍은 순간 앞에 있던 앱은 사용 정보 접근(UsageStats)의 마지막 RESUMED 앱으로 판정한다. 시스템 UI·캡처 도구·런처·우리 앱은 뺀다.
+- SHOT-3 사용 정보로 모르면 삼성 파일 이름 끝의 앱 이름으로 판정한다(모든 앱에 붙지는 않는다).
+- SHOT-4 사용자가 설정에서 고른 앱의 스크린샷만 처리한다. 기본은 "올리기 전에 알림으로 묻기"(썸네일 + [담기] [무시]). "바로 올리기"를 고르면 묻지 않고 올리고 결과 알림에 [되돌리기](휴지통으로)를 단다. 결과는 담기 결과 알림으로 알린다.
+- SHOT-5 설정은 웹 설정 화면의 "스크린샷 자동 담기" 카드에서 한다(앱 안에서만 보인다): 켜기, 방식, 권한 상태와 [허용하기], 앱 고르기(설치된 알려진 쇼핑 앱은 미리 체크).
+- 권한: 사진 전체 접근('일부만 허용'이면 새 스크린샷을 못 본다), 사용 정보 접근(설정 화면에서 켠다), 알림. 알려진 한계: 배터리 최적화가 강한 기기에서는 감지가 늦을 수 있다.

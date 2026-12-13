@@ -191,3 +191,44 @@ describe("§9 /api/products", () => {
     expect((await list.GET(new Request("http://localhost/api/products"))).status).toBe(401);
   });
 });
+
+describe("PAGE 안드로이드 앱이 기기에서 읽은 페이지로 담기 (SPEC §14)", () => {
+  const PAGE_HTML = `<html><head><title>쿠팡 상품</title><meta property="og:title" content="울 블렌드 코트"></head>
+    <body>울 블렌드 코트 129,000원 ${"상품 설명 ".repeat(40)}</body></html>`;
+  const page = (over: Record<string, unknown> = {}) => ({ finalUrl: "https://m.coupang.com/vm/products/1", html: PAGE_HTML, ...over });
+
+  it("PAGE-1 쿠팡 링크만 보내면 400 + code needs_page, 분석 횟수를 쓰지 않는다", async () => {
+    vi.stubEnv("LIMIT_PER_DEVICE", "1");
+    const { res, body } = await addLink("https://www.coupang.com/vp/products/1");
+    expect(res.status).toBe(400);
+    expect(body).toEqual({ error: "쿠팡은 링크로 불러올 수 없어요. 상품 화면을 스크린샷으로 추가해 주세요.", code: "needs_page" });
+    const after = await addLink();
+    expect(after.res.status).toBe(201);
+  });
+
+  it("PAGE-2 page와 함께 보내면 201, 링크는 공유한 주소 그대로", async () => {
+    const { list } = await routes();
+    const res = await list.POST(jsonReq("POST", { url: "https://link.coupang.com/a/abc", page: page() }));
+    expect(res.status).toBe(201);
+    const { product } = AddProductResponseSchema.parse(await res.json());
+    expect(product.url).toBe("https://link.coupang.com/a/abc");
+    expect(product.source).toBe("other");
+  });
+
+  it("PAGE-3 같은 링크가 휴지통에 있으면 page가 있어도 다시 분석하지 않고 복원", async () => {
+    const { list, one } = await routes();
+    const url = "https://www.coupang.com/vp/products/2";
+    const first = AddProductResponseSchema.parse(await (await list.POST(jsonReq("POST", { url, page: page() }))).json());
+    await one.DELETE(new Request(`http://localhost/api/products/${first.product.id}`, { method: "DELETE" }), ctx(first.product.id));
+    const again = await list.POST(jsonReq("POST", { url, page: page() }));
+    expect((await again.json()).notice).toBe("restored");
+  });
+
+  it("PAGE-4 page.html이 500KB를 넘거나 finalUrl이 http(s)가 아니면 400", async () => {
+    const { list } = await routes();
+    const big = await list.POST(jsonReq("POST", { url: "https://www.coupang.com/vp/products/3", page: page({ html: "가".repeat(500_001) }) }));
+    expect(big.status).toBe(400);
+    const bad = await list.POST(jsonReq("POST", { url: "https://www.coupang.com/vp/products/3", page: page({ finalUrl: "javascript:alert(1)" }) }));
+    expect(bad.status).toBe(400);
+  });
+});
