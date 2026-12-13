@@ -1,5 +1,5 @@
 import type { DeviceCode } from "@/domain/device";
-import type { Discount, Product, ProductNotice, ProductStatus } from "@/domain/product";
+import type { Discount, PageDigest, Product, ProductNotice, ProductStatus } from "@/domain/product";
 import { endOfDayKst, isYmd, startOfDayKst, todayKst } from "@/lib/kst";
 import { isTrashExpired, trashCutoffIso } from "@/lib/trash";
 import { classify } from "@/server/extractor/classifier";
@@ -21,6 +21,17 @@ export class UserInputError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "UserInputError";
+  }
+}
+/**
+ * EXT-1 쇼핑몰(쿠팡·네이버 쇼핑) 링크만 왔을 때. 문장은 웹과 같고, 안드로이드 앱에는 code needs_page로
+ * "기기에서 읽어 page와 함께 다시 보내기" 신호가 된다(SPEC §14 PAGE-1). 분석 횟수를 쓰지 않는다.
+ */
+export class NeedsPageError extends UserInputError {
+  readonly code = "needs_page" as const;
+  constructor(message: string) {
+    super(message);
+    this.name = "NeedsPageError";
   }
 }
 export class NotFoundError extends Error {
@@ -54,7 +65,8 @@ export type AddResult = { product: Product; notice?: ProductNotice };
 export interface ProductService {
   /** 휴지통을 뺀 상품. 30일 지난 휴지통 상품의 지연 정리(TR-4)는 응답 뒤로 미룬다. */
   list(deviceId: DeviceCode): Promise<Product[]>;
-  addFromLink(deviceId: DeviceCode, rawUrl: string): Promise<AddResult>;
+  /** page가 있으면(안드로이드 앱이 기기에서 읽은 페이지, SPEC §14) 서버가 가져오지 않고 그 HTML로 분석한다. */
+  addFromLink(deviceId: DeviceCode, rawUrl: string, page?: PageDigest): Promise<AddResult>;
   addFromScreenshot(deviceId: DeviceCode, input: ScreenshotInput): Promise<AddResult>;
   setStatus(deviceId: DeviceCode, id: string, status: ProductStatus): Promise<Product>;
   refreshDiscount(deviceId: DeviceCode, id: string): Promise<Product>;
@@ -172,17 +184,20 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
       return repo.products.list(deviceId);
     },
 
-    async addFromLink(deviceId, rawUrl) {
+    async addFromLink(deviceId, rawUrl, page) {
       const url = parseLink(rawUrl);
       await purgeExpired(deviceId); // 30일 지난 상품이 복원되지 않게(TR-4)
       const before = await existing(deviceId, url);
       if (before) return before;
 
       // EXT-1: 링크로 못 읽는 쇼핑몰은 분석(횟수 차감) 전에 바로 안내한다
+      // 기기에서 읽은 페이지가 있으면 그걸로 분석한다(PAGE-2)
       const unsupported = unsupportedSiteMessage(url);
-      if (unsupported) throw new UserInputError(unsupported);
+      if (unsupported && !page) throw new NeedsPageError(unsupported);
 
-      const extracted = await analyze(deviceId, (ex) => ex.extractFromLink(url));
+      const extracted = await analyze(deviceId, (ex) =>
+        page ? ex.extractFromPage({ url, finalUrl: page.finalUrl, html: page.html }) : ex.extractFromLink(url),
+      );
       try {
         const product = await insertOrCleanup(
           deviceId,

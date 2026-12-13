@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 색은 tokens_colors.xml(= src/styles/tokens.css)에서만 가져온다 -->
+    <style name="Theme.Scrap" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/scrap_bg</item>
+        <item name="android:colorPrimary">@color/scrap_primary</item>
+        <item name="android:colorAccent">@color/scrap_primary</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <!-- 공유 받기·읽는 중 시트: 뒤의 앱이 비치는 투명 창 -->
+    <style name="Theme.Scrap.Translucent" parent="Theme.Scrap">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Translucent</item>
+    </style>
+</resources>

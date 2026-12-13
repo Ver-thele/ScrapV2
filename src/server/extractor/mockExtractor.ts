@@ -1,4 +1,4 @@
-import type { Extractor, ScreenshotInput } from "./types";
+import type { Extractor, PageInput, ScreenshotInput } from "./types";
 import type { ExtractedProduct } from "@/domain/product";
 import { classify } from "./classifier";
 import { makeThumbnail } from "./thumbnail";
@@ -70,6 +70,11 @@ export function createMockExtractor(now: () => Date = () => new Date(), saveImag
   return {
     async extractFromLink(url: string) {
       new URL(url); // 잘못된 URL이면 예외
+      return build(url, sourceOf(url), url);
+    },
+    /** SPEC §14 PAGE: 링크와 같은 결과(같은 링크면 같은 상품). 받은 HTML은 보지 않는다. */
+    async extractFromPage({ url }: PageInput) {
+      new URL(url);
       return build(url, sourceOf(url), url);
     },
     async extractFromScreenshot(input: ScreenshotInput) {

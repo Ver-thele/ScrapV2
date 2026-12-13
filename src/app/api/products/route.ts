@@ -36,7 +36,7 @@ export async function GET(req: Request) {
   }
 }
 
-/** SPEC §9 POST /api/products  JSON {url} | multipart file → 201 {product, notice?} */
+/** SPEC §9 POST /api/products  JSON {url, page?} | multipart file → 201 {product, notice?}. page는 안드로이드 앱(SPEC §14). */
 export async function POST(req: Request) {
   try {
     const deviceId = await getDeviceId();
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
       const raw = await req.json().catch(() => null);
       const parsed = AddLinkRequestSchema.safeParse(raw);
       if (!parsed.success) throw new UserInputError("상품 링크나 스크린샷을 넣어 주세요.");
-      body = await service.addFromLink(deviceId, parsed.data.url);
+      body = await service.addFromLink(deviceId, parsed.data.url, parsed.data.page);
     }
     return json(body, 201);
   } catch (e) {

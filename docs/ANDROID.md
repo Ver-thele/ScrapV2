@@ -31,3 +31,57 @@
 | 공유했더니 "기기 정보를 찾지 못했어요" | 공유 요청에 기기 쿠키가 안 실린 경우다. 설치한 스크랩을 한 번 열었다 닫은 뒤 다시 공유해 보고, 계속되면 개발자에게 알려 달라(SPEC §7.2의 대안 방식으로 바꿔야 한다). |
 | "이미지가 너무 커요" | 큰 스크린샷이다. 스크린샷을 크롬에서 상품 링크 공유로 바꿔 시도하거나 개발자에게 알려 달라. |
 | "오늘 분석 횟수를 다 썼어요" | 기기당 하루 40회 제한이다(KST 자정에 풀린다). |
+
+---
+
+# 안드로이드 앱 (SPEC §14)
+
+크롬 설치(위)와 달리 앱은 쿠팡·네이버처럼 링크로 못 읽던 쇼핑몰도 담고, 고른 쇼핑 앱에서 찍은 스크린샷을 담아요. 화면은 웹앱과 같아요.
+
+## 설치
+
+1. 휴대폰에서 [GitHub Releases](https://github.com/Ver-thele/ScrapV2/releases/latest)를 열고 `scrap.apk`를 받아요.
+2. 받은 파일을 열어요. "출처를 알 수 없는 앱" 허용을 물으면 이 브라우저(또는 내 파일)만 허용해요.
+3. 앱을 열면 새 저장함이 생겨요. 웹에서 쓰던 저장함이 있으면 웹 설정 → "이어 쓰기 링크 복사" → 앱 설정의 "다른 기기의 코드 붙여넣기"로 맞춰요.
+
+업데이트는 같은 방법으로 새 APK를 받아 덮어 설치해요(저장함은 그대로예요).
+
+## 쓰기
+
+- 쇼핑 앱 → 공유 → "스크랩": 링크를 담아요. 쿠팡·네이버는 폰에서 페이지를 직접 읽어서 몇 초 더 걸려요.
+- 스크린샷 자동 담기: 앱 설정 → "스크린샷 자동 담기" → 켜기, 앱 고르기. 권한 세 가지(사진 '모두 허용', 사용 정보 접근, 알림)가 필요해요.
+  - 알림으로 물어보기(기본): 찍으면 알림의 [담기]를 눌러야 올려요.
+  - 바로 올리기: 알림의 [되돌리기]로 휴지통에 보낼 수 있어요.
+
+## 알려진 한계
+
+- 사진 접근을 '일부만 허용'으로 두면 새 스크린샷을 못 봐요.
+- 배터리 절전이 강하면 알림이 몇 초 늦을 수 있어요.
+
+---
+
+# 개발자용: 빌드와 배포
+
+- 빌드: `JAVA_HOME="C:\Program Files\Android\Android Studio1\jbr"`, `cd android && ./gradlew testDebugUnitTest assembleDebug`
+- 로컬 서버에 붙이기(디버그만): `android/local.properties`에 `scrap.baseUrl=http://localhost:3000`, `adb reverse tcp:3000 tcp:3000`
+- 토큰이 바뀌면: `npm run gen:android-tokens`(테스트 NAT-T1이 어긋남을 잡아요)
+
+## 릴리스 서명 키 (One-way door, SPEC §2)
+
+- 키: `~/.android/scrap-release.jks`(alias `scrap`, PKCS12, RSA 4096). 비밀번호는 `android/keystore.properties`에만 있어요. 둘 다 커밋하지 않아요.
+- 인증서 SHA-256: `2d:2e:73:db:67:53:ca:da:c7:29:3c:ab:47:3f:11:c7:83:2e:5b:0d:25:8a:30:b5:1b:16:69:3b:0f:04:f1:41`
+- **키를 잃으면 이미 설치된 앱을 업데이트할 수 없어요**(지우고 새로 설치해야 하고, 그러면 앱 저장함 연결도 다시 해야 해요). 백업 방법은 아래 "키 백업"을 따라요.
+
+### 키 백업
+
+1. 두 파일을 함께 보관해요: `C:\Users\<나>\.android\scrap-release.jks`, `android\keystore.properties`(비밀번호).
+2. 비밀번호 관리자(1Password·Bitwarden 등)에 항목을 하나 만들어 jks 파일을 첨부하고, 비밀번호를 그 항목에 적어요. 또는 암호화한 USB·외장 디스크에 두 파일을 복사해요. 최소 두 군데에 둬요.
+3. 클라우드 드라이브·메일·저장소에 jks와 비밀번호를 같은 곳에 평문으로 두지 않아요.
+4. 복원은 jks를 같은 경로에 두고 keystore.properties를 다시 만들면 돼요. 확인: `keytool -list -v -keystore scrap-release.jks`의 SHA256이 위 값과 같아야 해요.
+
+## 배포
+
+1. `android/app/build.gradle.kts`의 `versionCode`를 1 올리고 `versionName`을 바꿔요.
+2. `./gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk`
+3. `gh release create vX.Y.Z app-release.apk#scrap.apk`로 올려요. 파일 이름을 `scrap.apk`로 두면 `https://github.com/Ver-thele/ScrapV2/releases/latest/download/scrap.apk`가 늘 최신이에요.
+4. 웹 '앱 받기' 버튼: Vercel 환경변수 `NEXT_PUBLIC_ANDROID_APK_URL`에 위 latest 주소를 넣어요(한 번만).

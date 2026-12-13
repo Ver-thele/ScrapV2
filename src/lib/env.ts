@@ -25,6 +25,8 @@ const EnvSchema = z
     LIMIT_PER_DEVICE: z.preprocess(blankToUndefined, z.coerce.number().int().positive().default(40)),
     LIMIT_GLOBAL: z.preprocess(blankToUndefined, z.coerce.number().int().positive().default(400)),
     NEXT_PUBLIC_IOS_SHORTCUT_URL: opt(z.url()),
+    /** SPEC §14 안드로이드 앱 APK 받는 곳. 비어 있으면 설정의 '앱 받기' 카드가 "준비 중이에요" */
+    NEXT_PUBLIC_ANDROID_APK_URL: opt(z.url()),
   })
   .superRefine((env, ctx) => {
     if (env.STORE !== "supabase") return;

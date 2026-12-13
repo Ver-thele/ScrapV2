@@ -8,6 +8,7 @@ import {
   createProductService,
   LIMIT_MESSAGE,
   LimitExceededError,
+  NeedsPageError,
   NotFoundError,
   UserInputError,
   type ProductService,
@@ -21,7 +22,7 @@ const PNG = new Uint8Array([1, 2, 3]);
 let repo: Repo;
 let now: Date;
 let device: string;
-let calls: { link: string[]; shot: number; discount: string[] };
+let calls: { link: string[]; page: string[]; shot: number; discount: string[] };
 let nextDiscount: ExtractedProduct["discount"] | null;
 let service: ProductService;
 
@@ -32,6 +33,10 @@ function countingExtractor(saveImage?: (webp: Uint8Array) => Promise<string>): E
     async extractFromLink(url) {
       calls.link.push(url);
       return inner.extractFromLink(url);
+    },
+    async extractFromPage(input) {
+      calls.page.push(input.finalUrl);
+      return inner.extractFromPage(input);
     },
     async extractFromScreenshot(input) {
       calls.shot += 1;
@@ -61,7 +66,7 @@ beforeEach(async () => {
   now = T0;
   device = randomUUID();
   await repo.devices.ensure(device);
-  calls = { link: [], shot: 0, discount: [] };
+  calls = { link: [], page: [], shot: 0, discount: [] };
   nextDiscount = null;
   service = make();
 });
@@ -108,6 +113,21 @@ describe("§9 POST /api/products — 링크", () => {
     expect(calls.link).toEqual([]);
     expect(await repo.analysis.countSince(device, "2026-12-03T15:00:00.000Z")).toBe(0);
     expect(await repo.products.list(device)).toHaveLength(0);
+  });
+
+  it("PAGE-1 EXT-1 거절은 NeedsPageError(code needs_page)", async () => {
+    const err = await service.addFromLink(device, "https://www.coupang.com/vp/products/1").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(NeedsPageError);
+    expect((err as NeedsPageError).code).toBe("needs_page");
+  });
+
+  it("PAGE-2 기기에서 읽은 페이지가 있으면 쿠팡도 그 HTML로 분석하고 한 번으로 센다", async () => {
+    const page = { finalUrl: "https://m.coupang.com/vm/products/1", html: "<title>x</title>" };
+    const { product } = await service.addFromLink(device, "https://link.coupang.com/a/abc", page);
+    expect(product.url).toBe("https://link.coupang.com/a/abc");
+    expect(calls.page).toEqual(["https://m.coupang.com/vm/products/1"]);
+    expect(calls.link).toEqual([]);
+    expect(await repo.analysis.countSince(device, "2026-12-03T15:00:00.000Z")).toBe(1);
   });
 
   it("TR-5 같은 링크를 다시 담으면 기존 상품과 duplicate, 분석은 다시 하지 않는다", async () => {
@@ -199,6 +219,7 @@ describe("§6 분석 횟수 제한", () => {
       repo,
       makeExtractor: () => ({
         extractFromLink: async () => Promise.reject(new Error("모델 오류")),
+        extractFromPage: async () => Promise.reject(new Error("모델 오류")),
         extractFromScreenshot: async () => Promise.reject(new Error("모델 오류")),
         fetchDiscount: async () => Promise.reject(new Error("모델 오류")),
       }),

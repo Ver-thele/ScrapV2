@@ -125,7 +125,15 @@ export type ExtractedProductInput = z.input<typeof ExtractedProductSchema>;
 export const FolderSchema = z.union([MainCategorySchema, z.literal("mustbuy")]);
 export type Folder = z.infer<typeof FolderSchema>;
 
-export const AddLinkRequestSchema = z.object({ url: z.string().min(1).max(2000) });
+/** SPEC §14 PAGE: 안드로이드 앱이 기기 WebView로 읽어 잘라 보낸 페이지. 쇼핑몰 내용이라 신뢰하지 않는 데이터다. */
+export const PAGE_HTML_MAX = 500_000;
+export const PageDigestSchema = z.object({
+  finalUrl: z.url({ protocol: /^https?$/ }).max(2000),
+  html: z.string().min(1).max(PAGE_HTML_MAX),
+});
+export type PageDigest = z.infer<typeof PageDigestSchema>;
+
+export const AddLinkRequestSchema = z.object({ url: z.string().min(1).max(2000), page: PageDigestSchema.optional() });
 
 export const ProductNoticeSchema = z.enum(["restored", "duplicate"]);
 export type ProductNotice = z.infer<typeof ProductNoticeSchema>;
@@ -156,5 +164,8 @@ export const OkResponseSchema = z.object({ ok: z.literal(true) });
 /** DELETE /api/trash (휴지통 비우기) */
 export const TrashEmptiedResponseSchema = z.object({ removed: z.number().int().nonnegative() });
 
-export const ErrorResponseSchema = z.object({ error: z.string() });
+/** code: needs_page = 서버가 링크로 못 읽는 쇼핑몰이라 앱이 기기에서 읽어 page와 함께 다시 보내야 한다(SPEC §14). */
+export const ErrorCodeSchema = z.enum(["needs_page"]);
+export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
+export const ErrorResponseSchema = z.object({ error: z.string(), code: ErrorCodeSchema.optional() });
 export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;

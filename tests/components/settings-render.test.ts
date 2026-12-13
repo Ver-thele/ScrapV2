@@ -4,11 +4,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const CODE = randomUUID();
+let userAgent = "Mozilla/5.0 (Linux; Android 16) Chrome/131 Mobile Safari/537.36";
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "sid" ? { name, value: CODE } : undefined) }),
+  headers: async () => new Headers({ "user-agent": userAgent }),
 }));
 
 beforeEach(() => {
+  userAgent = "Mozilla/5.0 (Linux; Android 16) Chrome/131 Mobile Safari/537.36";
+  vi.stubEnv("NEXT_PUBLIC_ANDROID_APK_URL", "");
   vi.stubEnv("STORE", "memory");
   vi.stubEnv("ANTHROPIC_API_KEY", "");
   vi.stubEnv("EXTRACTOR", "");
@@ -50,7 +54,8 @@ describe("§8.8 SET-1 설정 화면", () => {
     const html = await settingsHtml();
     expect(html).toContain('href="https://www.icloud.com/shortcuts/abc123"');
     expect(html).toContain("단축어 받기");
-    expect(html).not.toContain("준비 중이에요");
+    const ios = html.slice(html.indexOf('id="ios-title"'), html.indexOf("</section>", html.indexOf('id="ios-title"')));
+    expect(ios).not.toContain("준비 중이에요");
   });
 
   it("SET-1 안드로이드 설치 안내: 크롬 → 앱 설치, 삼성 인터넷은 공유 목록에 안 뜸", async () => {
@@ -102,5 +107,28 @@ describe("§4 기기 코드는 설정 밖에서 보이지 않는다", () => {
     const { AppShell } = await import("@/components/AppShell");
     const html = renderToStaticMarkup(createElement(AppShell, null, "본문"));
     expect(html).not.toContain(CODE);
+  });
+});
+
+describe("§14 설정 화면: 안드로이드 앱 안과 웹", () => {
+  it("SHOT-5 앱 안(UA ScrapAndroid)이면 PWA 설치 안내 대신 '스크린샷 자동 담기' 카드", async () => {
+    userAgent = "Mozilla/5.0 (Linux; Android 16; wv) Chrome/131 Mobile Safari/537.36 ScrapAndroid/0.1.0";
+    const html = await settingsHtml();
+    expect(html).toContain("스크린샷 자동 담기");
+    expect(html).not.toContain("안드로이드 설치 안내");
+    expect(html).not.toContain("안드로이드 앱 받기");
+  });
+
+  it("SHOT-5 웹에서는 스크린샷 카드가 없고, '안드로이드 앱 받기' 카드는 env가 비면 '준비 중이에요'", async () => {
+    const html = await settingsHtml();
+    expect(html).not.toContain("스크린샷 자동 담기");
+    expect(html).toContain("안드로이드 앱 받기");
+    expect(html).toContain("안드로이드 설치 안내");
+  });
+
+  it("SHOT-5 NEXT_PUBLIC_ANDROID_APK_URL이 있으면 '앱 받기' 버튼", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ANDROID_APK_URL", "https://example.com/scrap.apk");
+    const html = await settingsHtml();
+    expect(html).toContain('href="https://example.com/scrap.apk"');
   });
 });
