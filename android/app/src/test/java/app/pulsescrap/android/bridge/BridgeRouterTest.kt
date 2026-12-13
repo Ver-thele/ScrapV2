@@ -24,6 +24,7 @@ class BridgeRouterTest {
         override fun watchSettings() = saved ?: BridgeWatchSettings(enabled = false, mode = "ask", packages = listOf("com.coupang.mobile"))
         override fun setWatchSettings(s: BridgeWatchSettings): BridgeWatchSettings = s.also { saved = it }
         override fun listApps() = listOf(BridgeApp("com.coupang.mobile", "쿠팡", shopping = true, icon = null))
+        override suspend fun addLink(url: String) = BridgeAddLinkResult.failed("x")
     }
 
     private fun call(router: BridgeRouter, raw: String) = runBlocking { router.handle(raw) }?.let { Json.parseToJsonElement(it).jsonObject }
@@ -79,5 +80,49 @@ class BridgeRouterTest {
         val res = call(BridgeRouter(FakeBackend()), """{"id":"7","method":"listApps","params":{}}""")!!
         val apps = res["result"]!!.jsonObject["apps"]!!.jsonArray
         assertEquals("쿠팡", apps[0].jsonObject["label"]!!.jsonPrimitive.content)
+    }
+}
+
+class BridgeAddLinkTest {
+    private class Backend(val result: BridgeAddLinkResult) : BridgeBackend {
+        val urls = mutableListOf<String>()
+        override fun info() = BridgeInfo(appVersion = "0.1.0")
+        override fun permissions() = BridgePermissions(media = "granted", usage = true, notifications = true)
+        override suspend fun requestPermission(kind: String) = permissions()
+        override fun watchSettings() = BridgeWatchSettings(enabled = false, mode = "ask", packages = emptyList())
+        override fun setWatchSettings(s: BridgeWatchSettings) = s
+        override fun listApps() = emptyList<BridgeApp>()
+        override suspend fun addLink(url: String): BridgeAddLinkResult { urls += url; return result }
+    }
+
+    private fun call(router: BridgeRouter, raw: String) = runBlocking { router.handle(raw) }!!.let { Json.parseToJsonElement(it).jsonObject }
+
+    @Test fun `NAT-3 addLink는 http(s) 주소만 받는다`() {
+        val backend = Backend(BridgeAddLinkResult.failed("x"))
+        val router = BridgeRouter(backend)
+        for (bad in listOf("javascript:alert(1)", "file:///etc/hosts", "intent://x#Intent;end", "https://" + "a".repeat(2100))) {
+            val res = call(router, """{"id":"1","method":"addLink","params":{"url":"$bad"}}""")
+            assertEquals(false, res["ok"]!!.jsonPrimitive.boolean)
+            assertEquals(BridgeRouter.BAD_REQUEST, res["error"]!!.jsonPrimitive.content)
+        }
+        assertTrue(backend.urls.isEmpty())
+    }
+
+    @Test fun `NAT-3 addLink가 담기면 status added와 서버 응답을 그대로 돌려준다`() {
+        val response = Json.parseToJsonElement("""{"product":{"id":"p1","name":"단백질","category":{"main":"기타","sub":"기타"}},"notice":null}""").jsonObject
+        val backend = Backend(BridgeAddLinkResult.added(response))
+        val res = call(BridgeRouter(backend), """{"id":"2","method":"addLink","params":{"url":"https://link.coupang.com/a/x"}}""")
+        assertTrue(res["ok"]!!.jsonPrimitive.boolean)
+        val r = res["result"]!!.jsonObject
+        assertEquals("added", r["status"]!!.jsonPrimitive.content)
+        assertEquals(response, r["response"])
+        assertEquals(listOf("https://link.coupang.com/a/x"), backend.urls)
+    }
+
+    @Test fun `NAT-3 addLink가 실패하면 status failed와 문장`() {
+        val res = call(BridgeRouter(Backend(BridgeAddLinkResult.failed("페이지를 읽지 못했어요."))), """{"id":"3","method":"addLink","params":{"url":"https://m.coupang.com/vm/products/1"}}""")
+        val r = res["result"]!!.jsonObject
+        assertEquals("failed", r["status"]!!.jsonPrimitive.content)
+        assertEquals("페이지를 읽지 못했어요.", r["message"]!!.jsonPrimitive.content)
     }
 }

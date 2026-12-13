@@ -6,7 +6,20 @@ import java.net.URLDecoder
 object PageRules {
     /** 숨김 WebView 전체 제한 시간. 넘으면 화면 캡처로 넘긴다. */
     const val TIMEOUT_MS = 20_000L
-    const val POLL_MS = 1_000L
+    /** 단서 확인 간격. JSON-LD는 첫 HTML에 있어서 짧게 자주 본다(평가 한 번은 수 ms). */
+    const val POLL_MS = 300L
+    /** JSON-LD 없이 본문이 계속 늘어나도 이 시간이 지나면 단서로 끝낸다 */
+    const val SETTLE_LIMIT_MS = 8_000L
+
+    /**
+     * 읽기를 끝내도 되는지. JSON-LD Product와 가격이 보이면 바로 끝낸다(서버는 JSON-LD 가격을 우선한다).
+     * 그렇지 않으면 상품 단서가 있고 본문이 더 늘지 않을 때(또는 SETTLE_LIMIT_MS가 지났을 때) 끝낸다.
+     */
+    fun isDone(s: PageSignals, previousLength: Int, elapsedMs: Long): Boolean {
+        if (s.jsonLdProduct && s.price) return true
+        if (!s.looksLikeProduct) return false
+        return s.textLength == previousLength || elapsedMs > SETTLE_LIMIT_MS
+    }
     /** 서버 한도(SPEC §9 page.html 500KB)보다 조금 작게 */
     const val MAX_HTML_CHARS = 480_000
 

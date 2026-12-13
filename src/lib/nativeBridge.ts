@@ -18,7 +18,8 @@ export interface NativePort {
 }
 
 export interface NativeClient {
-  call<M extends NativeMethod>(method: M, params: NativeParams<M>): Promise<NativeResult<M>>;
+  /** timeoutMs: 오래 걸리는 메서드(addLink)만 늘린다 */
+  call<M extends NativeMethod>(method: M, params: NativeParams<M>, opts?: { timeoutMs?: number }): Promise<NativeResult<M>>;
 }
 
 const TIMEOUT_MESSAGE = "앱이 응답하지 않아요. 앱을 다시 열어 주세요.";
@@ -48,14 +49,14 @@ export function createNativeClient(port: NativePort, opts: { timeoutMs?: number 
   });
 
   return {
-    call(method, params) {
+    call(method, params, callOpts) {
       const id = `${Date.now().toString(36)}-${++seq}`;
       const spec = nativeMethods[method];
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           pending.delete(id);
           reject(new Error(TIMEOUT_MESSAGE));
-        }, timeoutMs);
+        }, callOpts?.timeoutMs ?? timeoutMs);
         pending.set(id, {
           resolve: (v) => {
             const parsed = spec.result.safeParse(v);

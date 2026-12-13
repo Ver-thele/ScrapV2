@@ -342,3 +342,17 @@ describe("PAGE 기기(안드로이드 앱)에서 읽은 페이지 분석", () =>
     expect(err).toBeInstanceOf(ExtractionError);
   });
 });
+
+describe("EXT-3 모델에 넘기는 근거 줄이기", () => {
+  it("EXT-3 JSON-LD Product가 있으면 본문 텍스트는 3,000자까지만 넘긴다", () => {
+    const withLd = HTML.replace("<body>", "<body>" + "가".repeat(20_000));
+    const ctx = buildContext(parsePage(withLd), "https://x.com/p/1");
+    const body = ctx.slice(ctx.indexOf("본문 텍스트(일부):"));
+    expect(body.length).toBeLessThan(3_100);
+  });
+  it("EXT-3 JSON-LD가 없으면 본문은 지금처럼 9,000자까지 넘긴다", () => {
+    const ctx = buildContext(parsePage("<body>" + "가".repeat(20_000) + "</body>"), "https://x.com/p/1");
+    const body = ctx.slice(ctx.indexOf("본문 텍스트(일부):"));
+    expect(body.length).toBeGreaterThan(8_900);
+  });
+});

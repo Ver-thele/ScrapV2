@@ -3,6 +3,16 @@ package app.pulsescrap.android.bridge
 import android.content.Context
 import app.pulsescrap.android.BuildConfig
 import app.pulsescrap.android.apps.InstalledApps
+import app.pulsescrap.android.core.AddOutcome
+import app.pulsescrap.android.core.ApiParsing
+import app.pulsescrap.android.core.IngestPipeline
+import app.pulsescrap.android.core.ScrapLog
+import app.pulsescrap.android.page.PageReader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import app.pulsescrap.android.watch.Permissions
 import app.pulsescrap.android.watch.ScreenshotJobService
 import app.pulsescrap.android.watch.WatchSettings
@@ -13,7 +23,14 @@ fun interface PermissionRequester {
     suspend fun request(kind: String)
 }
 
-class AndroidBridgeBackend(context: Context, private val requester: PermissionRequester) : BridgeBackend {
+/**
+ * @param newPageReader 숨은 WebView 읽기 도구를 만든다(화면에 붙어야 해서 MainActivity가 만든다). PAGE-6.
+ */
+class AndroidBridgeBackend(
+    context: Context,
+    private val requester: PermissionRequester,
+    private val newPageReader: () -> PageReader,
+) : BridgeBackend {
     private val ctx = context.applicationContext
     private val store = WatchSettingsStore(ctx)
     /** 아이콘 만들기는 느려서 한 번만 */
@@ -43,6 +60,26 @@ class AndroidBridgeBackend(context: Context, private val requester: PermissionRe
         store.save(WatchSettings(enabled = s.enabled, mode = WatchSettings.Mode.of(s.mode), packages = s.packages.toSet(), probe = false))
         ScreenshotJobService.schedule(ctx)
         return watchSettings()
+    }
+
+    /** 기기 읽기는 숨은 WebView 하나로 한 번에 하나씩 */
+    private val reading = Mutex()
+
+    override suspend fun addLink(url: String): BridgeAddLinkResult = reading.withLock {
+        val reader = newPageReader()
+        try {
+            val pipeline = IngestPipeline()
+            val outcome = pipeline.ingestNeedsPage(url, reader) {}
+            ScrapLog.i("[input] 결과 ${outcome.javaClass.simpleName} ${pipeline.lastTimings}" + if (outcome is AddOutcome.Failed) " msg=${outcome.message}" else "")
+            when (outcome) {
+                is AddOutcome.Added -> outcome.response?.let { BridgeAddLinkResult.added(it) } ?: BridgeAddLinkResult.failed(ApiParsing.GENERIC_ERROR)
+                is AddOutcome.NeedsPage -> BridgeAddLinkResult.failed(outcome.message)
+                is AddOutcome.Failed -> BridgeAddLinkResult.failed(outcome.message)
+            }
+        } finally {
+            // WebView는 메인 스레드에서만 만지고 지운다
+            withContext(NonCancellable + Dispatchers.Main) { reader.destroy() }
+        }
     }
 
     override fun listApps(): List<BridgeApp> = appsCache ?: InstalledApps.list(ctx)

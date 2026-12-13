@@ -34,7 +34,11 @@ export function describeError(
   if (e instanceof UserInputError) return { status: 400, message: e.message };
   if (e instanceof NotFoundError) return { status: 404, message: e.message };
   if (e instanceof LimitExceededError) return { status: 429, message: e.message };
-  if (e instanceof ExtractionError || e instanceof PageFetchError) return { status: 422, message: e.message };
+  if (e instanceof ExtractionError || e instanceof PageFetchError) {
+    // 우리가 쓴 문장이라 키·기기 코드가 섞이지 않는다. 왜 못 담았는지 배포 로그에서 보이게 남긴다.
+    console.warn(`[${tag}] 분석 실패: ${e.message}`);
+    return { status: 422, message: e.message };
+  }
   if (e instanceof NoDeviceError) return { status: 401, message: e.message };
   if (e instanceof RepoError) return { status: 503, message: e.message };
   console.error(`[${tag}] 실패: ${e instanceof Error ? e.name : "unknown"}`);

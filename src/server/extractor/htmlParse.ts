@@ -115,6 +115,7 @@ export function buildContext(page: ParsedPage, url: string): string {
   if (og.length) parts.push("메타 태그:\n" + og.map(([k, v]) => `${k} = ${v}`).join("\n"));
   if (page.jsonLdProduct) parts.push("JSON-LD Product:\n" + JSON.stringify(page.jsonLdProduct).slice(0, 6000));
   if (page.embeddedJson) parts.push("페이지 내장 데이터(일부):\n" + page.embeddedJson.slice(0, 14000));
-  parts.push("본문 텍스트(일부):\n" + page.text.slice(0, 9000));
+  // EXT-3: JSON-LD에 상품 정보가 있으면 본문은 조금만 넘긴다(입력이 줄어 응답이 빨라진다)
+  parts.push("본문 텍스트(일부):\n" + page.text.slice(0, page.jsonLdProduct ? 3000 : 9000));
   return parts.join("\n\n");
 }

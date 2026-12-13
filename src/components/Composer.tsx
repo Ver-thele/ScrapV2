@@ -2,8 +2,10 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { AddProductResponse } from "@/domain/product";
-import { addLink, addScreenshot } from "@/lib/clientApi";
+import { addLinkWithDevice } from "@/lib/addLinkFlow";
+import { addScreenshot } from "@/lib/clientApi";
 import { compressImage } from "@/lib/compressImage";
+import { getNativeClient } from "@/lib/nativeBridge";
 import { useKeyboardInset } from "@/lib/useKeyboardInset";
 import { ClipIcon, SendIcon, XIcon } from "./icons";
 
@@ -31,6 +33,8 @@ export function Composer(props: {
   const [error, setError] = useState("");
   const [focused, setFocused] = useState(false);
   const [sending, setSending] = useState(false);
+  // PAGE-6: 앱이 기기에서 상품 페이지를 읽는 중
+  const [readingPage, setReadingPage] = useState(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef<Attached[]>([]);
@@ -84,7 +88,7 @@ export function Composer(props: {
     setError("");
     try {
       if (url) {
-        const result = await addLink(url);
+        const result = await addLinkWithDevice(url, { native: getNativeClient(), onReadingPage: () => setReadingPage(true) });
         setText("");
         onAdded(result);
       }
@@ -100,6 +104,7 @@ export function Composer(props: {
       setError(e instanceof Error ? e.message : "담지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {
       setSending(false);
+      setReadingPage(false);
     }
   }
 
@@ -186,22 +191,22 @@ export function Composer(props: {
           </button>
         </div>
       </form>
-      {sending ? <UploadingPopup /> : null}
+      {sending ? <UploadingPopup readingPage={readingPage} /> : null}
     </>
   );
 }
 
 /** 링크·스크린샷 분석 중 팝업. */
-function UploadingPopup() {
+function UploadingPopup({ readingPage }: { readingPage: boolean }) {
   return (
     <div className="upload-dim" role="alertdialog" aria-modal="true" aria-live="polite" aria-labelledby="upload-title">
       <div className="upload-pop">
         <div className="upload-spin" aria-hidden="true" />
         <h2 id="upload-title" className="upload-pop__title">
-          업로드 중…
+          {readingPage ? "상품 페이지를 읽는 중이에요" : "업로드 중…"}
         </h2>
         <p className="upload-pop__desc">
-          상품 정보를 읽고 있어요.
+          {readingPage ? "쇼핑몰이 링크 읽기를 막고 있어서 이 폰에서 직접 읽고 있어요." : "상품 정보를 읽고 있어요."}
           <br />
           잠시만 기다려 주세요.
         </p>

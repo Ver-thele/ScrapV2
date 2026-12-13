@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsCompat
 import app.pulsescrap.android.bridge.AndroidBridgeBackend
 import app.pulsescrap.android.bridge.NativeBridge
 import app.pulsescrap.android.bridge.PermissionRequester
+import app.pulsescrap.android.page.WebViewPageReader
 import app.pulsescrap.android.watch.Permissions
 import android.Manifest
 import android.os.Build
@@ -100,6 +101,9 @@ class MainActivity : ComponentActivity(), PermissionRequester {
         )
 
         val root = FrameLayout(this)
+        // PAGE-6: 앱 입력창 링크를 읽는 숨은 WebView 자리. 웹 화면 뒤에 깔아 보이지 않게 한다(PAGE-3).
+        val pageHost = FrameLayout(this)
+        root.addView(pageHost, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         webView = WebView(this)
         root.addView(webView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         setContentView(root)
@@ -134,7 +138,7 @@ class MainActivity : ComponentActivity(), PermissionRequester {
                 }
             }
         }
-        NativeBridge.attach(webView, lifecycleScope, AndroidBridgeBackend(this, this))
+        NativeBridge.attach(webView, lifecycleScope, AndroidBridgeBackend(this, this) { WebViewPageReader(this, pageHost) })
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {

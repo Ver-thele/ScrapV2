@@ -94,3 +94,59 @@ describe("§6 모델 호출 한도", () => {
     expect(calls).toBe(3);
   });
 });
+
+describe("EXT-2 옷이 아닌 상품도 담는다", () => {
+  function capturingClient(result: LlmProduct) {
+    const requests: { model: string; system: string }[] = [];
+    const client = {
+      beta: {
+        messages: {
+          create: async (req: { model: string; system: string }) => {
+            requests.push(req);
+            return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ ...result, imageBox: null }) }] };
+          },
+        },
+      },
+    };
+    return { client, requests };
+  }
+
+  it("EXT-2 시스템 프롬프트가 옷·패션 상품만으로 제한하지 않고, 옷이 아니면 기타 > 기타로 두게 한다", async () => {
+    const { client, requests } = capturingClient(llmResult());
+    await createClaudeLlm("k", { client: client as never }).extract({ text: "x", today: "2026-11-30" });
+    expect(requests[0]!.system).not.toMatch(/ONE clothing\/fashion product/);
+    expect(requests[0]!.system).toMatch(/any kind/);
+    expect(requests[0]!.system).toMatch(/기타 > 기타/);
+  });
+
+  it("EXT-2 단백질 파우더 같은 상품도 기타 > 기타로 계약을 만족한다", async () => {
+    const food: ProductLlm = {
+      extract: async () =>
+        llmResult({ name: "분리대두단백질 흑임자맛 1.2kg", mainCategory: "기타", subCategory: "기타", seasons: [], formality: null }),
+    };
+    const ex = createRealExtractor({ llm: food, fetchPage: page, now: () => NOW });
+    const r = await ex.extractFromPage({ url: "https://www.coupang.com/vp/products/1", finalUrl: "https://www.coupang.com/vp/products/1", html: "<title>단백질</title>" + "본문 ".repeat(200) });
+    expect(r.category).toEqual({ main: "기타", sub: "기타" });
+    expect(r.name).toContain("단백질");
+  });
+});
+
+describe("EXT-3 분석 속도", () => {
+  it("EXT-3 링크·스크린샷·웹 페치 분석은 claude-sonnet-5-5를 쓴다", async () => {
+    const models: string[] = [];
+    const client = {
+      beta: {
+        messages: {
+          create: async (req: { model: string }) => {
+            models.push(req.model);
+            return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify({ ...llmResult(), imageBox: null }) }] };
+          },
+        },
+      },
+    };
+    const claude = createClaudeLlm("k", { client: client as never });
+    await claude.extract({ text: "x", today: "2026-11-30" });
+    await claude.extractFromUrl!({ url: "https://www.musinsa.com/products/1", today: "2026-11-30" });
+    expect(models).toEqual(["claude-sonnet-5-5", "claude-sonnet-5-5"]);
+  });
+});

@@ -21,6 +21,7 @@ import app.pulsescrap.android.shell.MainActivity
 import app.pulsescrap.android.ui.components.ProgressSheet
 import app.pulsescrap.android.ui.components.SheetContent
 import app.pulsescrap.android.ui.theme.ScrapTheme
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -77,7 +78,11 @@ class ShareActivity : ComponentActivity() {
             val outcomes = mutableListOf<AddOutcome>()
             if (link != null) {
                 val r = WebViewPageReader(this@ShareActivity, container).also { reader = it }
-                outcomes += pipeline.ingestLink(link, r) { step -> show(step, null) }
+                // 서버 1차 요청을 보내 놓고 기다리는 동안 WebView를 미리 만든다(쇼핑몰 주소는 needs_page 뒤에만 연다)
+                val job = async { pipeline.ingestLink(link, r) { step -> show(step, null) } }
+                r.prewarm()
+                outcomes += job.await()
+                ScrapLog.i("[share] 시간 ${pipeline.lastTimings}")
             } else {
                 images.forEachIndexed { i, uri ->
                     val progress = if (images.size > 1) "${i + 1}/${images.size}" else null
@@ -91,7 +96,14 @@ class ShareActivity : ComponentActivity() {
                 }
             }
             working = false
-            outcomes.forEach { ScrapLog.i("[share] 결과 ${it.javaClass.simpleName}") }
+            outcomes.forEach { o ->
+                val msg = when (o) {
+                    is AddOutcome.Failed -> " msg=${o.message}"
+                    is AddOutcome.NeedsPage -> " msg=${o.message}"
+                    is AddOutcome.Added -> ""
+                }
+                ScrapLog.i("[share] 결과 ${o.javaClass.simpleName}$msg")
+            }
             finishWith(outcomes.firstOrNull { it is AddOutcome.Added } ?: outcomes.first(), outcomes.count { it is AddOutcome.Added }, outcomes.size)
         }
     }
