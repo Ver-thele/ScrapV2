@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SavedView } from "@/components/SavedView";
 import { extractorMode, getEnv } from "@/lib/env";
+import { getIosShortcutUrl } from "@/server/appSettings";
 import { getDeviceId } from "@/server/currentDevice";
 import { getProductService } from "@/server/products";
 
@@ -11,7 +12,14 @@ export const dynamic = "force-dynamic";
 export default async function SavedPage() {
   const deviceId = await getDeviceId();
   const { products, trashCount } = await getProductService().overview(deviceId);
+  const env = getEnv();
   return (
-    <SavedView folder={null} initialProducts={products} trashCount={trashCount} demo={extractorMode(getEnv()) === "mock"} />
+    <SavedView
+      folder={null}
+      initialProducts={products}
+      trashCount={trashCount}
+      demo={extractorMode(env) === "mock"}
+      iosShortcutUrl={await getIosShortcutUrl()}
+    />
   );
 }

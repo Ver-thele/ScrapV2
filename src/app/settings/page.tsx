@@ -4,6 +4,7 @@ import { CopyButton, CopyLinkButton } from "@/components/CopyButton";
 import { LinkByCode } from "@/components/LinkDevice";
 import { extractorMode, getEnv } from "@/lib/env";
 import { TRASH_DAYS } from "@/lib/trash";
+import { getIosShortcutUrl } from "@/server/appSettings";
 import { getDeviceId } from "@/server/currentDevice";
 
 export const metadata: Metadata = { title: "설정 · 스크랩" };
@@ -18,7 +19,7 @@ export default async function SettingsPage() {
   const code = await getDeviceId();
   const env = getEnv();
   const mode = extractorMode(env);
-  const shortcutUrl = env.NEXT_PUBLIC_IOS_SHORTCUT_URL;
+  const shortcutUrl = await getIosShortcutUrl();
 
   return (
     <div className="page">

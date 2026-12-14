@@ -17,6 +17,7 @@ import {
 import { UNDO_MS } from "@/lib/trash";
 import { Composer, type ComposerHandle } from "./Composer";
 import { FolderGrid } from "./FolderGrid";
+import { IosShortcutHint } from "./IosShortcutHint";
 import { MustBuyFilter } from "./MustBuyFilter";
 import { ArrowDownIcon, ChevronLeftIcon, HeartIcon } from "./icons";
 import { ProductCard } from "./ProductCard";
@@ -36,6 +37,8 @@ export function SavedView(props: {
   initialProducts: Product[];
   trashCount: number;
   demo: boolean;
+  /** 저장함 첫 화면 아래 아이폰 단축어 안내. env NEXT_PUBLIC_IOS_SHORTCUT_URL이 없으면 안 보인다. */
+  iosShortcutUrl?: string;
 }) {
   const { folder, demo } = props;
   const router = useRouter();
@@ -279,6 +282,7 @@ export function SavedView(props: {
             trashCount={trashCount}
             highlight={highlight && "folder" in highlight ? highlight.folder : null}
           />
+          {props.iosShortcutUrl ? <IosShortcutHint shortcutUrl={props.iosShortcutUrl} /> : null}
         </>
       )}
 
