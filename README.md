@@ -1,6 +1,6 @@
-# 스크랩 v2
+# 스크랩 v2 — Team 2 MVP
 
-온라인 의류 쇼핑몰에서 찜한 상품을 링크·스크린샷·휴대폰 공유하기로 한곳에 모아 자동 분류하고, 살지 말지 정하게 돕는 웹앱입니다.
+온라인 쇼핑몰에서 찜한 상품(패션·뷰티·식품·디지털·리빙·취미 등)을 링크·스크린샷·휴대폰 공유하기로 한곳에 모아 AI가 자동 분류하고, 일정에 맞춰 살 것을 골라 주는 웹앱과 안드로이드 앱입니다. 화면에 보이는 서비스 이름은 **Team 2 MVP**입니다.
 명세의 정본은 [docs/SPEC.md](docs/SPEC.md), 에이전트 규칙은 [CLAUDE.md](CLAUDE.md), 손 확인 항목은 [docs/CHECKLIST.md](docs/CHECKLIST.md)입니다.
 
 기술: Next.js 16 (App Router, TypeScript strict) · zod · Supabase(Postgres + Storage) · Vercel · vitest
@@ -41,11 +41,11 @@ npm run dev                    # http://localhost:3000
 ## 3. Supabase 연결
 
 1. https://supabase.com → New project. Region은 **Northeast Asia (Seoul)**.
-2. 왼쪽 **SQL Editor** → New query → `supabase/migrations/0001_init.sql` 내용을 통째로 붙여넣고 **Run**.
+2. 왼쪽 **SQL Editor** → New query → `supabase/migrations/0001_init.sql` 내용을 통째로 붙여넣고 **Run**. 이어서 `0002_grants.sql`, `0003_mvp.sql`(쇼핑 전반 분류표 + 일정 해석 칸)도 차례로 실행합니다.
 3. **Table Editor**에 `devices`, `products`, `triggers`, `alert_dismissals`, `analysis_log`가 생겼는지, **Storage**에 `thumbnails`(Public 아님)가 생겼는지 확인합니다.
 4. **Project Settings → API**(또는 API Keys)에서 Project URL과 service_role(secret) 키를 복사해 `.env.local`에 넣고 `STORE=supabase`로 바꾸면 로컬에서도 Supabase를 씁니다.
 
-모든 테이블은 RLS가 켜져 있고 정책이 없습니다. 브라우저(anon 키)에서는 아무것도 읽을 수 없고, 서버만 service_role 키로 접근합니다. 스키마를 바꿀 때는 새 파일(`0002_….sql`)을 만듭니다(SPEC §2 One-way door).
+모든 테이블은 RLS가 켜져 있고 정책이 없습니다. 브라우저(anon 키)에서는 아무것도 읽을 수 없고, 서버만 service_role 키로 접근합니다. 스키마를 바꿀 때는 새 파일(`0004_….sql`)을 만듭니다(SPEC §2 One-way door).
 
 ## 4. Vercel 배포
 
@@ -110,7 +110,7 @@ npm run dev                    # http://localhost:3000
 
 ### 먼저 합의해야 하는 것(One-way door)
 아래는 한 번 배포되면 되돌리기 어려워서, 고치기 전에 팀원 모두의 동의를 받아요(SPEC §2).
-- DB 스키마(`supabase/migrations/`). 기존 파일은 고치지 말고 `0003_….sql`처럼 새 파일을 만들어요.
+- DB 스키마(`supabase/migrations/`). 기존 파일은 고치지 말고 `0004_….sql`처럼 새 파일을 만들어요.
 - 기기 코드 방식과 쿠키 이름
 - `/api/ingest` 요청·응답 형식(배포된 단축어가 의존해요)
 - 공유 대상 경로 `/share`
