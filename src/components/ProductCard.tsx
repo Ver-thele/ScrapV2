@@ -4,8 +4,9 @@ import { useState } from "react";
 import type { Product, ProductPatch } from "@/domain/product";
 import { deleteProduct, patchProduct } from "@/lib/clientApi";
 import { todayKst, toKstYmd } from "@/lib/kst";
-import { categoryColor, currentPrice, discountBadge, won } from "@/lib/productView";
-import { CalendarIcon, HangerIcon, RefreshIcon, StarIcon, TrashIcon } from "./icons";
+import { currentPrice, discountBadge, won } from "@/lib/productView";
+import { CalendarIcon, RefreshIcon, StarIcon, TrashIcon } from "./icons";
+import { CategoryIcon } from "./CategoryArt";
 
 export const SCREENSHOT_REFRESH_HINT = "링크로 담은 상품만 할인 새로고침이 가능해요";
 
@@ -54,8 +55,8 @@ export function ProductCard(props: {
         // eslint-disable-next-line @next/next/no-img-element
         <img className="product__img" src={p.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
       ) : (
-        <span className="product__placeholder" style={{ "--cat": categoryColor(p.category.main) } as React.CSSProperties}>
-          <HangerIcon size={36} />
+        <span className="product__placeholder">
+          <CategoryIcon main={p.category.main} size={36} />
         </span>
       )}
       {badge ? <span className={"product__badge" + (badge.urgent ? " product__badge--urgent" : "")}>{badge.text}</span> : null}

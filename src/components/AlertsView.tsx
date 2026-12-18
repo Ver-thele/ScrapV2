@@ -6,10 +6,11 @@ import type { Product } from "@/domain/product";
 import { splitScheduleAlerts } from "@/lib/alerts";
 import { addTrigger, deleteTrigger, dismissAlert, setTriggerDate, setTriggerDismissed } from "@/lib/clientApi";
 import { formatKst, todayKst } from "@/lib/kst";
-import { categoryColor, currentPrice, won } from "@/lib/productView";
+import { currentPrice, won } from "@/lib/productView";
 import { NO_DATE_MESSAGE, NOTIFY_DAYS_BEFORE, savedText } from "@/lib/schedule";
 import { useAlerts } from "./AlertsProvider";
-import { CalendarIcon, HangerIcon, StarIcon } from "./icons";
+import { CalendarIcon, StarIcon } from "./icons";
+import { CategoryIcon } from "./CategoryArt";
 import { AlertsSkeleton } from "./SavedSkeleton";
 import { useToast } from "./Toast";
 
@@ -202,8 +203,8 @@ function Thumb({ product: p, size }: { product: Product; size: "sm" | "md" }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img className="thumb__img" src={p.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
       ) : (
-        <span className="thumb__img product__placeholder" style={{ "--cat": categoryColor(p.category.main) } as React.CSSProperties}>
-          <HangerIcon size={size === "sm" ? 18 : 24} />
+        <span className="thumb__img product__placeholder">
+          <CategoryIcon main={p.category.main} size={size === "sm" ? 18 : 24} />
         </span>
       )}
     </span>

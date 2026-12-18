@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Product } from "@/domain/product";
 import { deleteForever, emptyTrash, restoreProduct } from "@/lib/clientApi";
-import { categoryColor, currentPrice, folderHref, won } from "@/lib/productView";
+import { currentPrice, folderHref, won } from "@/lib/productView";
 import { TRASH_DAYS, trashDaysLeft } from "@/lib/trash";
-import { ChevronLeftIcon, HangerIcon, TrashIcon } from "./icons";
+import { ChevronLeftIcon, TrashIcon } from "./icons";
+import { CategoryIcon } from "./CategoryArt";
 import { useToast } from "./Toast";
 
 /**
@@ -91,8 +92,8 @@ export function TrashView({ initialProducts }: { initialProducts: Product[] }) {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
               ) : (
-                <span className="product__placeholder" style={{ "--cat": categoryColor(p.category.main) } as React.CSSProperties}>
-                  <HangerIcon size={28} />
+                <span className="product__placeholder">
+                  <CategoryIcon main={p.category.main} size={28} />
                 </span>
               )}
             </div>

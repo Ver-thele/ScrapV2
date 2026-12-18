@@ -31,11 +31,12 @@
 }
 
 .onb__step {
-  margin: 0 0 16px;
+  margin: 0 0 20px;
   color: var(--primary);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.05em;
 }
 
 .onb__title {
@@ -57,7 +58,7 @@
 
 .onb__list {
   margin: 28px 0 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--text);
 }
 
 .onb__item {
@@ -97,14 +98,13 @@
 }
 
 .onb__dot {
-  width: 6px;
-  height: 6px;
+  width: 18px;
+  height: 4px;
   background: var(--line);
   transition: width 200ms ease, background 200ms ease;
 }
 
 .onb__dot--on {
-  width: 20px;
   background: var(--text);
 }
 

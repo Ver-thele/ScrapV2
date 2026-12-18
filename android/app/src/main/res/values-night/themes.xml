@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      시스템 다크 모드. 부모를 어두운 테마로 두면 WebView도 prefers-color-scheme: dark로 웹 화면을 그린다.
+      색은 values-night/tokens_colors.xml(= tokens.css의 다크 블록)에서 온다.
+    -->
+    <style name="Theme.Scrap" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/scrap_bg</item>
+        <item name="android:colorPrimary">@color/scrap_primary</item>
+        <item name="android:colorAccent">@color/scrap_primary</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.Scrap.Translucent" parent="Theme.Scrap">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Translucent</item>
+    </style>
+</resources>

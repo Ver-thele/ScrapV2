@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 자동 생성 파일이에요. src/styles/tokens.css를 고친 뒤 npm run gen:android-tokens를 돌리세요. -->
+<resources>
+    <color name="scrap_bg">#FF141413</color>
+    <color name="scrap_surface">#FF1C1C1A</color>
+    <color name="scrap_thumb">#FF24231F</color>
+    <color name="scrap_text">#FFF2F1EC</color>
+    <color name="scrap_sub">#FFA5A49E</color>
+    <color name="scrap_muted">#FF7C7B76</color>
+    <color name="scrap_line">#FF2E2D2A</color>
+    <color name="scrap_primary">#FFE8693D</color>
+    <color name="scrap_primary_strong">#FFE8693D</color>
+    <color name="scrap_primary_text">#FFF0875F</color>
+    <color name="scrap_primary_weak">#FF3A241B</color>
+    <color name="scrap_on_primary">#FF141413</color>
+    <color name="scrap_buy">#FF5DBB8F</color>
+    <color name="scrap_drop">#FFF0806A</color>
+    <color name="scrap_star">#FFE8693D</color>
+</resources>

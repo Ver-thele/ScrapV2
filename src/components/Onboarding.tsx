@@ -143,7 +143,7 @@ export function OnboardingDialog({
 
       <div className="onb__body" key={slide.id}>
         <p className="onb__step" aria-hidden="true">
-          {String(index + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}
+          {String(index + 1).padStart(2, "0")}
         </p>
         <h2 id="onb-title" className="onb__title">
           {slide.title}

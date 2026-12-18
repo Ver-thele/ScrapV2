@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Product } from "@/domain/product";
 import { fetchCards, patchProduct } from "@/lib/clientApi";
-import { categoryColor, currentPrice, won } from "@/lib/productView";
-import { HangerIcon, StarIcon } from "./icons";
+import { currentPrice, won } from "@/lib/productView";
+import { StarIcon } from "./icons";
+import { CategoryIcon } from "./CategoryArt";
 import { CardSkeleton } from "./SavedSkeleton";
 import { useToast } from "./Toast";
 
@@ -209,9 +210,9 @@ export function CardsView() {
                   ) : (
                     <span
                       className="swipe-card__img product__placeholder"
-                      style={{ "--cat": categoryColor(p.category.main) } as React.CSSProperties}
+                     
                     >
-                      <HangerIcon size={56} />
+                      <CategoryIcon main={p.category.main} size={56} />
                     </span>
                   )}
                   <span className="swipe-card__time">{p.discount.endsAt ? timeLeftText(p.discount.endsAt, now) : ""}</span>

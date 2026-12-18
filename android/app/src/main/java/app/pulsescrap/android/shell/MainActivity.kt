@@ -96,8 +96,8 @@ class MainActivity : ComponentActivity(), PermissionRequester {
         super.onCreate(savedInstanceState)
         // 웹 화면은 밝은 바탕 하나뿐이라, 기기가 다크 모드여도 시스템 바 아이콘을 어둡게 둔다
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
 
         val root = FrameLayout(this)

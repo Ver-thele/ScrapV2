@@ -9,6 +9,22 @@ import { daysBetweenKst, todayKst, toKstYmd } from "./kst";
 export const URGENT_DISCOUNT_DAYS = 2;
 /** SAV-1: 폴더 모자이크 사진 수. */
 export const FOLDER_COVERS = 3;
+/** SAV-1(MVP 선반): 저장함 선반 한 줄에 보여 줄 상품 수. 나머지는 [전체 보기]. */
+export const SHELF_ITEMS = 10;
+
+/** 선반 한 칸. */
+export type ShelfItem = {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  main: MainCategory;
+  price: number;
+  mustBuy: boolean;
+};
+
+function shelfItem(p: Product): ShelfItem {
+  return { id: p.id, name: p.name, imageUrl: p.imageUrl, main: p.category.main, price: currentPrice(p), mustBuy: p.mustBuy };
+}
 
 /** SAV-4: 무조건 살 것 → 결정 대기 → 최신순. */
 export function sortForFolder(list: readonly Product[]): Product[] {
@@ -25,6 +41,8 @@ export type FolderSummary = {
   count: number;
   pending: number;
   covers: { id: string; imageUrl: string | null }[];
+  /** 선반 상품(폴더 정렬 순서, 최대 SHELF_ITEMS) */
+  items: ShelfItem[];
 };
 
 /** SAV-1: 상품이 있는 대분류만, 분류표 순서. 휴지통은 세지 않는다. */
@@ -39,18 +57,23 @@ export function folderSummaries(list: readonly Product[]): FolderSummary[] {
         count: items.length,
         pending: items.filter((p) => p.status === "saved").length,
         covers: items.slice(0, FOLDER_COVERS).map((p) => ({ id: p.id, imageUrl: p.imageUrl })),
+        items: items.slice(0, SHELF_ITEMS).map(shelfItem),
       },
     ];
   });
 }
 
-export type MustBuyFolder = { count: number; covers: { id: string; imageUrl: string | null }[] };
+export type MustBuyFolder = { count: number; covers: { id: string; imageUrl: string | null }[]; items: ShelfItem[] };
 
 /** SAV-2: 결정 대기인 무조건 살 것(카테고리 무관)이 있으면 맨 앞 폴더. 없으면 null. 휴지통은 세지 않는다. */
 export function mustBuyFolder(list: readonly Product[]): MustBuyFolder | null {
   const items = sortForFolder(list.filter((p) => p.deletedAt === null && p.mustBuy && p.status === "saved"));
   if (items.length === 0) return null;
-  return { count: items.length, covers: items.slice(0, FOLDER_COVERS).map((p) => ({ id: p.id, imageUrl: p.imageUrl })) };
+  return {
+    count: items.length,
+    covers: items.slice(0, FOLDER_COVERS).map((p) => ({ id: p.id, imageUrl: p.imageUrl })),
+    items: items.slice(0, SHELF_ITEMS).map(shelfItem),
+  };
 }
 
 /**
@@ -127,25 +150,11 @@ export function folderHref(folder: Folder): string {
   return `/saved/${encodeURIComponent(folder)}`;
 }
 
+/** 선반 상품 → 폴더 안 그 상품 위치(카드 id가 p-<id>). */
+export function productHref(folder: Folder, id: string): string {
+  return `${folderHref(folder)}#p-${encodeURIComponent(id)}`;
+}
+
 /** 무조건 살 것 폴더 이름(SAV-2). */
 export const MUST_BUY_LABEL = "무조건 살 것";
 
-/** 대분류 색(tokens.css의 --cat-*). 폴더 점·기본 그림에 쓴다. */
-const CATEGORY_COLOR: Record<MainCategory, string> = {
-  상의: "var(--cat-top)",
-  하의: "var(--cat-bottom)",
-  아우터: "var(--cat-outer)",
-  원피스: "var(--cat-dress)",
-  신발: "var(--cat-shoes)",
-  가방: "var(--cat-bag)",
-  액세서리: "var(--cat-acc)",
-  뷰티: "var(--cat-etc)",
-  식품: "var(--cat-etc)",
-  "디지털·가전": "var(--cat-etc)",
-  리빙: "var(--cat-etc)",
-  "취미·스포츠": "var(--cat-etc)",
-  기타: "var(--cat-etc)",
-};
-export function categoryColor(main: MainCategory): string {
-  return CATEGORY_COLOR[main];
-}

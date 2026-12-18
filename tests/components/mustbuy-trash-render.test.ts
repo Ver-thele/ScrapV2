@@ -82,6 +82,35 @@ describe("SAV-2·SAV-3 저장함 폴더 목록", () => {
   });
 });
 
+describe("SAV-1 저장함 선반(MVP)", () => {
+  it("SAV-1 폴더마다 한 줄 선반: 제목·N개·[전체 보기], 상품은 폴더 순서, 누르면 그 폴더의 그 상품 위치로", () => {
+    const html = grid(
+      [
+        p({ id: "old", name: "오래된 니트", createdAt: "2026-11-01T00:00:00.000Z" }),
+        p({ id: "new", name: "새 셔츠", createdAt: "2026-12-03T00:00:00.000Z" }),
+      ],
+      0,
+    );
+    expect(html).toContain("전체 보기");
+    expect(html).toContain('href="/saved/%EC%83%81%EC%9D%98"');
+    expect(html).toContain('href="/saved/%EC%83%81%EC%9D%98#p-new"');
+    expect(html.indexOf("새 셔츠")).toBeLessThan(html.indexOf("오래된 니트"));
+    expect(html).toContain("2개 · 결정 대기 2개");
+  });
+
+  it("SAV-2 무조건 살 것 선반의 상품은 /saved/mustbuy#p-<id>로, 별 표시가 붙는다", () => {
+    const html = grid([p({ id: "s", name: "별 코트", mustBuy: true })], 0);
+    expect(html).toContain('href="/saved/mustbuy#p-s"');
+    expect(html).toMatch(/shelf__star/);
+  });
+
+  it("SAV-1 사진이 없으면 대분류 아이콘(색 없음)", () => {
+    const html = grid([p({ id: "x", imageUrl: null, category: { main: "뷰티", sub: "스킨케어" } })], 0);
+    expect(html).toMatch(/shelf__thumb[^"]*"[^>]*>\s*<svg/);
+    expect(html).not.toContain("--cat");
+  });
+});
+
 describe("MB-1·MB-2·CARD-6 상품 카드", () => {
   const starBtn = (html: string) => html.match(/<button[^>]*product__star-btn[^>]*>/)?.[0] ?? "";
 

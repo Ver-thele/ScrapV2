@@ -168,3 +168,78 @@ export function UndoIcon(p: IconProps) {
     </Svg>
   );
 }
+
+/* ── 대분류 기본 그림(사진 없는 상품). 색 없이 무채색 면 위에 선 아이콘만 ── */
+export function ShoeIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M3 16.5V9l4 1.5 3-3 3.5 4 5 1.5A3 3 0 0 1 21 16v.5H3Z" />
+      <path d="M3 19.5h18" />
+    </Svg>
+  );
+}
+
+export function GemIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M6 4h12l3 5-9 11L3 9l3-5Z" />
+      <path d="M3 9h18M9 4l3 16M15 4l-3 16" />
+    </Svg>
+  );
+}
+
+export function BottleIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M10 3h4v4h-4z" />
+      <path d="M8.5 7h7A1.5 1.5 0 0 1 17 8.5V20a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V8.5A1.5 1.5 0 0 1 8.5 7Z" />
+      <path d="M7 12h10" />
+    </Svg>
+  );
+}
+
+export function CupIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M5 8h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5V8Z" />
+      <path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17" />
+      <path d="M9 3v2M13 3v2" />
+    </Svg>
+  );
+}
+
+export function DeviceIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <rect x="3" y="5" width="18" height="12" rx="1" />
+      <path d="M8 20h8M12 17v3" />
+    </Svg>
+  );
+}
+
+export function LampIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M8 3h8l3 8H5l3-8Z" />
+      <path d="M12 11v8M8 20.5h8" />
+    </Svg>
+  );
+}
+
+export function TentIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M12 4 3 20h18L12 4Z" />
+      <path d="m12 4 0 16M9.5 20 12 14l2.5 6" />
+    </Svg>
+  );
+}
+
+export function BoxIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5v-9Z" />
+      <path d="M3.5 7.5 12 12l8.5-4.5M12 12v9" />
+    </Svg>
+  );
+}

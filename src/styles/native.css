@@ -29,11 +29,11 @@
   height: 26px;
   border-radius: 50%;
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: none;
   transition: transform 0.15s;
 }
 .switch:checked {
-  background: var(--primary);
+  background: var(--primary-strong);
 }
 .switch:checked::after {
   transform: translateX(20px);
@@ -63,7 +63,7 @@
   gap: 12px;
   padding: 12px 14px;
   border-radius: var(--radius-input);
-  background: var(--primary-weak);
+  background: var(--thumb);
   color: var(--text);
 }
 .perm-row__why,
@@ -94,7 +94,7 @@
 }
 .mode-option input {
   margin-top: 3px;
-  accent-color: var(--primary);
+  accent-color: var(--primary-strong);
 }
 
 .watch-apps {
@@ -111,7 +111,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 12px 4px 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-chip);
   background: var(--bg);
   color: var(--text);
   font-size: 14px;
@@ -142,7 +142,7 @@
 .app-row__icon {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   flex: none;
 }
 .chosen-apps .app-row__icon {
@@ -165,5 +165,5 @@
 .app-row input {
   width: 20px;
   height: 20px;
-  accent-color: var(--primary);
+  accent-color: var(--primary-strong);
 }

@@ -9,6 +9,25 @@ import path from "node:path";
 export const ANDROID_TOKENS_PATH = "android/app/src/main/java/app/pulsescrap/android/ui/theme/Tokens.kt";
 /** 매니페스트·아이콘·알림처럼 XML 리소스에서 쓰는 색 */
 export const ANDROID_COLORS_PATH = "android/app/src/main/res/values/tokens_colors.xml";
+/** 다크(시스템 설정)일 때 쓰는 색 리소스 */
+export const ANDROID_NIGHT_COLORS_PATH = "android/app/src/main/res/values-night/tokens_colors.xml";
+
+const DARK_RE = /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{/;
+
+/** tokens.css를 라이트(기본)와 다크(@media 블록 안) 두 부분으로 나눈다. */
+export function splitThemes(css: string): { light: string; dark: string } {
+  const body = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const m = DARK_RE.exec(body);
+  if (!m) return { light: body, dark: "" };
+  // 여는 괄호부터 짝이 맞는 닫는 괄호까지
+  let depth = 1;
+  let i = m.index + m[0].length;
+  for (; i < body.length && depth > 0; i++) {
+    if (body[i] === "{") depth++;
+    else if (body[i] === "}") depth--;
+  }
+  return { light: body.slice(0, m.index) + body.slice(i), dark: body.slice(m.index + m[0].length, i - 1) };
+}
 
 export interface ParsedTokens {
   colors: Array<{ name: string; argb: string }>;
@@ -65,8 +84,16 @@ export function parseTokens(css: string): ParsedTokens {
 
 const num = (n: number) => (Number.isInteger(n) ? `${n}` : `${n}f`);
 
+/** 다크 색: 다크 블록에 없는 이름은 라이트 값을 그대로 쓴다(같은 이름·순서). */
+function darkColors(css: string): ParsedTokens["colors"] {
+  const { light, dark } = splitThemes(css);
+  const over = new Map(parseTokens(dark).colors.map((c) => [c.name, c.argb] as const));
+  return parseTokens(light).colors.map((c) => ({ name: c.name, argb: over.get(c.name) ?? c.argb }));
+}
+
 export function generateAndroidTokens(css: string): string {
-  const t = parseTokens(css);
+  const t = parseTokens(splitThemes(css).light);
+  const dark = darkColors(css);
   const lines = [
     "// 자동 생성 파일이에요. 고치지 말고 src/styles/tokens.css를 고친 뒤 npm run gen:android-tokens를 돌리세요.",
     "package app.pulsescrap.android.ui.theme",
@@ -80,6 +107,11 @@ export function generateAndroidTokens(css: string): string {
     "object ScrapTokens {",
     "    object Colors {",
     ...t.colors.map((c) => `        val ${c.name} = Color(${c.argb})`),
+    "    }",
+    "",
+    "    /** 시스템 다크 모드 */",
+    "    object DarkColors {",
+    ...dark.map((c) => `        val ${c.name} = Color(${c.argb})`),
     "    }",
     "",
     "    object Dimens {",
@@ -98,13 +130,13 @@ export function generateAndroidTokens(css: string): string {
 /** --primary-weak → scrap_primary_weak (리소스 이름) */
 const snake = (pascalName: string) => "scrap_" + pascalName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
 
-export function generateAndroidColors(css: string): string {
-  const t = parseTokens(css);
+export function generateAndroidColors(css: string, theme: "light" | "dark" = "light"): string {
+  const colors = theme === "dark" ? darkColors(css) : parseTokens(splitThemes(css).light).colors;
   return [
     '<?xml version="1.0" encoding="utf-8"?>',
     "<!-- 자동 생성 파일이에요. src/styles/tokens.css를 고친 뒤 npm run gen:android-tokens를 돌리세요. -->",
     "<resources>",
-    ...t.colors.map((c) => `    <color name="${snake(c.name)}">#${c.argb.slice(2)}</color>`),
+    ...colors.map((c) => `    <color name="${snake(c.name)}">#${c.argb.slice(2)}</color>`),
     "</resources>",
     "",
   ].join("\n");
@@ -120,5 +152,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
   const colors = path.join(root, ANDROID_COLORS_PATH);
   fs.mkdirSync(path.dirname(colors), { recursive: true });
   fs.writeFileSync(colors, generateAndroidColors(css));
-  console.log(`썼어요: ${ANDROID_TOKENS_PATH}, ${ANDROID_COLORS_PATH}`);
+  const night = path.join(root, ANDROID_NIGHT_COLORS_PATH);
+  fs.mkdirSync(path.dirname(night), { recursive: true });
+  fs.writeFileSync(night, generateAndroidColors(css, "dark"));
+  console.log(`썼어요: ${ANDROID_TOKENS_PATH}, ${ANDROID_COLORS_PATH}, ${ANDROID_NIGHT_COLORS_PATH}`);
 }

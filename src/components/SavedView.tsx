@@ -82,12 +82,26 @@ export function SavedView(props: {
     setMustBuyOnly(false); // 폴더를 나가면 꺼진다(SAV-6)
   }, [folder]);
 
+  // SAV-1 선반에서 상품을 누르고 들어오면(#p-<id>) 그 카드로 스크롤하고 잠깐 강조한다
+  useEffect(() => {
+    if (!folder) return;
+    const m = /^#p-(.+)$/.exec(window.location.hash);
+    if (!m) return;
+    let id: string;
+    try {
+      id = decodeURIComponent(m[1]!);
+    } catch {
+      return;
+    }
+    setHighlight({ card: id });
+  }, [folder]);
+
   // 강조는 잠깐만
   useEffect(() => {
     if (!highlight) return;
     const t = setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
-    const id = "folder" in highlight ? `folder-${highlight.folder}` : `card-${highlight.card}`;
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const id = "folder" in highlight ? `folder-${highlight.folder}` : `p-${highlight.card}`;
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "folder" in highlight ? "nearest" : "center" });
     return () => clearTimeout(t);
   }, [highlight]);
 
@@ -244,7 +258,7 @@ export function SavedView(props: {
           ) : null}
           <div className="product-grid">
             {shown.map((p) => (
-              <div key={p.id} id={`card-${p.id}`}>
+              <div key={p.id} id={`p-${p.id}`}>
                 <ProductCard
                   product={p}
                   highlight={highlight !== null && "card" in highlight && highlight.card === p.id}

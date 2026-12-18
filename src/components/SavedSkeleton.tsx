@@ -17,13 +17,18 @@ export function SavedSkeleton({ variant }: { variant: "folders" | "products" | "
         </div>
 
         {variant === "folders" ? (
-          <ul className="folder-grid">
-            {Array.from({ length: 4 }, (_, i) => (
-              <li key={i} className="folder skel-card">
-                <div className="folder__mosaic skel" />
-                <div className="folder__info">
-                  <div className="skel skel--line skel--w60" />
+          <ul className="shelves">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className="shelf">
+                <div className="shelf__head">
                   <div className="skel skel--line skel--w40" />
+                </div>
+                <div className="shelf__row">
+                  {[0, 1, 2, 3].map((j) => (
+                    <div key={j} className="shelf__cell">
+                      <div className="shelf__thumb skel" />
+                    </div>
+                  ))}
                 </div>
               </li>
             ))}
