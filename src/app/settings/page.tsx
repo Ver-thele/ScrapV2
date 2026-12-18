@@ -8,6 +8,7 @@ import { APP_NAME } from "@/lib/brand";
 import { isAndroidAppUserAgent } from "@/lib/nativeApp";
 import { getEnv } from "@/lib/env";
 import { TRASH_DAYS } from "@/lib/trash";
+import { getIosShortcutUrl } from "@/server/appSettings";
 import { getDeviceId } from "@/server/currentDevice";
 
 export const metadata: Metadata = { title: `설정 · ${APP_NAME}` };
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const code = await getDeviceId();
   const env = getEnv();
-  const shortcutUrl = env.NEXT_PUBLIC_IOS_SHORTCUT_URL;
+  const shortcutUrl = await getIosShortcutUrl();
   const apkUrl = env.NEXT_PUBLIC_ANDROID_APK_URL;
   const inApp = isAndroidAppUserAgent((await headers()).get("user-agent"));
 
