@@ -108,7 +108,7 @@ export function ScreenshotWatchCard() {
     : [];
 
   return (
-    <section className="card" aria-labelledby="watch-title">
+    <section id="screenshot-watch" className="card" aria-labelledby="watch-title">
       <h2 id="watch-title" className="card__title">
         스크린샷 자동 담기
       </h2>

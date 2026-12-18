@@ -3,6 +3,9 @@ import { AlertsProvider } from "./AlertsProvider";
 import { NavLinks } from "./NavLinks";
 import { Onboarding } from "./Onboarding";
 import { ToastProvider } from "./Toast";
+import { Wordmark } from "./Wordmark";
+
+export { Wordmark };
 
 /**
  * SPEC §10 셸: 데스크톱은 왼쪽 세로 내비, 640px 이하는 하단 탭바(CSS로 전환).
@@ -34,11 +37,3 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** 'Team 2 MVP' 워드마크. '2'만 포인트 색. */
-export function Wordmark() {
-  return (
-    <span className="wordmark">
-      Team <span className="wordmark__accent">2</span> MVP
-    </span>
-  );
-}
