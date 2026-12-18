@@ -2,14 +2,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Product } from "@/domain/product";
-import { FolderGrid } from "@/components/FolderGrid";
-import { MustBuyFilter } from "@/components/MustBuyFilter";
 import { ProductCard } from "@/components/ProductCard";
+import { ProductMenuSheet } from "@/components/ProductMenuSheet";
+import { SavedChips, TrashLink } from "@/components/SavedChips";
 import { ToastProvider } from "@/components/Toast";
 import { TrashView } from "@/components/TrashView";
-import { folderSummaries, mustBuyFolder } from "@/lib/productView";
+import { savedChips } from "@/lib/productView";
 
-/** 화면 표시 계약: SAV-2·SAV-3(폴더 목록), MB-1·MB-2·CARD-6(카드), TR-3(휴지통 화면). */
+/** 화면 표시 계약: SAV-1~3(칩 줄·휴지통 링크), MB-1·MB-2·CARD-1·CARD-6(카드·⋯ 메뉴), TR-3(휴지통 화면). */
 
 const base: Product = {
   id: "p1",
@@ -40,87 +40,94 @@ function card(product: Product) {
     createElement(ProductCard, { product, onChanged: noop, onDeleted: noop, onMessage: noop }),
   );
 }
-function grid(list: Product[], trashCount: number) {
+function chips(list: Product[], current: "all" | Product["category"]["main"] | "mustbuy" = "all") {
+  return renderToStaticMarkup(createElement(SavedChips, { chips: savedChips(list), current }));
+}
+function trash(count: number) {
+  return renderToStaticMarkup(createElement(TrashLink, { count }));
+}
+function sheet(product: Product) {
   return renderToStaticMarkup(
-    createElement(FolderGrid, {
-      folders: folderSummaries(list),
-      mustBuy: mustBuyFolder(list),
-      trashCount,
-      highlight: null,
+    createElement(ProductMenuSheet, {
+      product,
+      open: true,
+      busy: null,
+      onClose: noop,
+      onRefresh: noop,
+      onSaveEnd: noop,
+      onDelete: noop,
     }),
   );
 }
 
-describe("SAV-2·SAV-3 저장함 폴더 목록", () => {
-  it('SAV-2 별 켠 결정 대기 상품이 있으면 맨 앞에 "무조건 살 것" 폴더', () => {
-    const html = grid([p({ id: "a" }), p({ id: "b", mustBuy: true })], 0);
+describe("SAV-1~3 저장함 칩 줄(M7)", () => {
+  it("SAV-1 칩은 링크이고 고른 칩에 aria-current, 개수가 붙는다", () => {
+    const html = chips([p({ id: "a" }), p({ id: "b", category: { main: "신발", sub: "스니커즈" } })], "상의");
+    expect(html).toContain('href="/saved"');
+    expect(html).toContain('href="/saved/%EC%83%81%EC%9D%98"');
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    const current = html.match(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
+    expect(current).toContain("상의");
+    expect(current).toContain(">1<");
+    expect(html).toContain(">2<"); // 전체
+  });
+
+  it('SAV-2 별 켠 결정 대기 상품이 있으면 [전체] 다음에 "무조건 살 것" 칩', () => {
+    const html = chips([p({ id: "a" }), p({ id: "b", mustBuy: true })]);
     const mustAt = html.indexOf("무조건 살 것");
-    expect(mustAt).toBeGreaterThanOrEqual(0);
+    expect(mustAt).toBeGreaterThan(html.indexOf("전체"));
     expect(mustAt).toBeLessThan(html.indexOf("상의"));
     expect(html).toContain('href="/saved/mustbuy"');
   });
 
-  it("SAV-2 별 켠 상품이 없으면 폴더가 없다", () => {
-    expect(grid([p({ id: "a" })], 0)).not.toContain("무조건 살 것");
+  it("SAV-2 별 켠 상품이 없으면 칩도 없다", () => {
+    expect(chips([p({ id: "a" })])).not.toContain("무조건 살 것");
   });
 
-  it('SAV-3 맨 끝에 "휴지통 (N)" 항목이 /trash로 연결된다', () => {
-    const html = grid([p({ id: "a", category: { main: "신발", sub: "스니커즈" } }), p({ id: "b" })], 4);
-    expect(html).toContain("휴지통 (4)");
-    expect(html).toContain('href="/trash"');
-    expect(html.indexOf("휴지통 (4)")).toBeGreaterThan(html.indexOf("신발"));
-    expect(html.lastIndexOf("<li")).toBeLessThan(html.indexOf("휴지통 (4)"));
-  });
-
-  it("SAV-3 0개면 흐리게(is-dim), 있으면 흐리지 않다", () => {
-    expect(grid([p({})], 0)).toMatch(/class="[^"]*is-dim[^"]*"[^>]*href="\/trash"|href="\/trash"[^>]*class="[^"]*is-dim/);
-    expect(grid([p({})], 2)).not.toContain("is-dim");
-  });
-
-  it("SAV-3 상품이 하나도 없어도 휴지통 항목은 있다(휴지통에만 있는 경우를 위해)", () => {
-    expect(grid([], 3)).toContain("휴지통 (3)");
-  });
-});
-
-describe("SAV-1 저장함 선반(MVP)", () => {
-  it("SAV-1 폴더마다 한 줄 선반: 제목·N개·[전체 보기], 상품은 폴더 순서, 누르면 그 폴더의 그 상품 위치로", () => {
-    const html = grid(
-      [
-        p({ id: "old", name: "오래된 니트", createdAt: "2026-11-01T00:00:00.000Z" }),
-        p({ id: "new", name: "새 셔츠", createdAt: "2026-12-03T00:00:00.000Z" }),
-      ],
-      0,
-    );
-    expect(html).toContain("전체 보기");
-    expect(html).toContain('href="/saved/%EC%83%81%EC%9D%98"');
-    expect(html).toContain('href="/saved/%EC%83%81%EC%9D%98#p-new"');
-    expect(html.indexOf("새 셔츠")).toBeLessThan(html.indexOf("오래된 니트"));
-    expect(html).toContain("2개 · 결정 대기 2개");
-  });
-
-  it("SAV-2 무조건 살 것 선반의 상품은 /saved/mustbuy#p-<id>로, 별 표시가 붙는다", () => {
-    const html = grid([p({ id: "s", name: "별 코트", mustBuy: true })], 0);
-    expect(html).toContain('href="/saved/mustbuy#p-s"');
-    expect(html).toMatch(/shelf__star/);
-  });
-
-  it("SAV-1 사진이 없으면 대분류 아이콘(색 없음)", () => {
-    const html = grid([p({ id: "x", imageUrl: null, category: { main: "뷰티", sub: "스킨케어" } })], 0);
-    expect(html).toMatch(/shelf__thumb[^"]*"[^>]*>\s*<svg/);
-    expect(html).not.toContain("--cat");
+  it('SAV-3 "휴지통 (N)" 링크가 /trash로, 0개면 흐리게', () => {
+    expect(trash(4)).toContain("휴지통 (4)");
+    expect(trash(4)).toContain('href="/trash"');
+    expect(trash(4)).not.toContain("is-dim");
+    expect(trash(0)).toContain("is-dim");
   });
 });
 
 describe("MB-1·MB-2·CARD-6 상품 카드", () => {
   const starBtn = (html: string) => html.match(/<button[^>]*product__star-btn[^>]*>/)?.[0] ?? "";
 
-  it("CARD-6 [무조건 살 것] 버튼은 사진 영역(오른쪽 위)에 있고 아래 도구 줄에는 없다", () => {
+  it("CARD-6 [무조건 살 것] 버튼은 사진 영역(오른쪽 위)에 있다", () => {
     const html = card(p({}));
     expect(starBtn(html)).not.toBe("");
     expect(html.indexOf("product__star-btn")).toBeLessThan(html.indexOf("product__body"));
-    expect(html.indexOf("product__star-btn")).toBeLessThan(html.indexOf("product__tools"));
-    const tools = html.slice(html.indexOf("product__tools"));
-    expect(tools).not.toContain("무조건 살 것");
+  });
+
+  it("CARD-6 카드에는 도구 줄이 없고 ⋯ 버튼(이름 붙은 aria-label)이 메뉴를 연다", () => {
+    const html = card(p({}));
+    expect(html).not.toContain("product__tools");
+    expect(html).toMatch(/<button[^>]*aria-label="헤링본 울 니트 메뉴"[^>]*>/);
+    expect(html).toContain('aria-haspopup="dialog"');
+  });
+
+  it("CARD-1 할인 중이면 할인율·할인가·정가 취소선, 소분류 줄은 없다", () => {
+    const html = card(
+      p({ originalPrice: 50000, discount: { isOnSale: true, salePrice: 40000, endsAt: null, fetchedAt: base.discount.fetchedAt } }),
+    );
+    expect(html).toContain("20%");
+    expect(html).toContain("40,000원");
+    expect(html).toMatch(/<s[^>]*>50,000원<\/s>/);
+    expect(html).not.toContain("product__meta");
+  });
+
+  it("CARD-1 할인이 아니면 할인율 없이 가격만", () => {
+    const html = card(p({}));
+    expect(html).toContain("50,000원");
+    expect(html).not.toContain("product__pct");
+  });
+
+  it("CARD-3 결정 대기면 [샀어요] [포기했어요]", () => {
+    const html = card(p({}));
+    expect(html).toContain(">샀어요<");
+    expect(html).toContain(">포기했어요<");
   });
 
   it("MB-1 꺼져 있으면 aria-pressed=false, 켜져 있으면 true + 켜진 모양(is-on)", () => {
@@ -141,24 +148,32 @@ describe("MB-1·MB-2·CARD-6 상품 카드", () => {
     }
   });
 
-  it("CARD-6 [삭제] 버튼은 그대로 있다", () => {
-    expect(card(p({}))).toContain("삭제");
-  });
 });
 
-describe("SAV-6 '무조건 살 것 보기' 체크박스", () => {
-  const filter = (checked: boolean) =>
-    renderToStaticMarkup(createElement(MustBuyFilter, { checked, onChange: noop }));
+describe("CARD-4·CARD-5·CARD-6 ⋯ 메뉴 시트", () => {
+  const sale = (over: Partial<Product> = {}) =>
+    p({ discount: { isOnSale: true, salePrice: 40000, endsAt: null, fetchedAt: base.discount.fetchedAt }, originalPrice: 50000, ...over });
 
-  it('SAV-6 "무조건 살 것 보기" 라벨이 붙은 체크박스', () => {
-    const html = filter(false);
-    expect(html).toContain('type="checkbox"');
-    expect(html).toContain("무조건 살 것 보기");
-    expect(html).not.toContain("checked");
+  it("CARD-6 [삭제]와 CARD-4 [할인 다시 확인]이 있다", () => {
+    const html = sheet(p({}));
+    expect(html).toContain(">삭제<");
+    expect(html).toContain("할인 다시 확인");
   });
 
-  it("SAV-6 켜진 상태", () => {
-    expect(filter(true)).toContain("checked");
+  it("CARD-4 스크린샷 상품은 [할인 다시 확인]이 흐리다(aria-disabled)", () => {
+    expect(sheet(p({ source: "screenshot", url: null }))).toMatch(/aria-disabled="true"[^>]*>[\s\S]*?할인 다시 확인/);
+    expect(sheet(p({}))).not.toContain('aria-disabled="true"');
+  });
+
+  it("CARD-5 할인 중인 결정 대기 상품만 종료일 입력이 있다", () => {
+    expect(sheet(sale())).toContain("할인 종료일");
+    expect(sheet(p({}))).not.toContain("할인 종료일");
+    expect(sheet(sale({ status: "purchased" }))).not.toContain("할인 종료일");
+  });
+
+  it("CARD-6 링크 상품은 [쇼핑몰에서 보기]가 새 탭 링크", () => {
+    expect(sheet(p({}))).toMatch(/<a[^>]*href="https:\/\/www\.musinsa\.com\/products\/1"[^>]*target="_blank"/);
+    expect(sheet(p({ source: "screenshot", url: null }))).not.toContain("쇼핑몰에서 보기");
   });
 });
 

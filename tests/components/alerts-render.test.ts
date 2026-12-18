@@ -93,7 +93,7 @@ describe("NOTI-1 뭐 사지? 화면", () => {
 
   it("NOTI-1 아무 알림도 없으면 일정 입력칸과 빈 안내만 보인다", () => {
     const html = render({ mustBuy: { active: [], waiting: [] }, schedule: [], badge: { alerts: 0, cards: 0 } });
-    expect(html).toContain("어울리는 상품을 골라 드릴게요");
+    expect(html).toContain("아직 볼 게 없어요");
     expect(html).toContain("예: 다음주 수요일 결혼식");
     expect(html).not.toContain("무조건 살 것</h2>");
   });

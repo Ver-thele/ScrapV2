@@ -55,9 +55,9 @@ export function onboardingSlides(app: boolean): OnboardingSlide[] {
 }
 
 const COPY = {
-  introTitle: "찜한 상품, 이제 한곳에 모아 두세요",
-  introBody: "링크나 스크린샷만 넣으면 AI가 상품 이름, 가격, 할인, 종류를 알아서 채워 줘요. 살지 말지는 천천히 정하셔도 돼요.",
-  addTitle: "담는 방법은 간단해요",
+  introTitle: "찜한 상품을 한곳에 모아요",
+  introBody: "링크나 스크린샷을 넣으면 이름과 가격, 할인 정보가 채워져요. 살지 말지는 나중에 정해도 돼요.",
+  addTitle: "담는 방법",
   addWeb: [
     { label: "링크", text: "화면 아래 입력창에 쇼핑몰 주소를 붙여 넣으세요." },
     { label: "스크린샷", text: "클립 버튼으로 고르거나 끌어다 놓거나 붙여 넣으면 돼요." },
@@ -69,12 +69,12 @@ const COPY = {
   ],
   menusTitle: "메뉴는 네 개예요",
   menus: [
-    { label: "저장함", text: "담은 상품이 종류별 폴더로 정리돼요." },
-    { label: "뭐 사지?", text: "일정을 적어 두면 그날 필요한 상품을 골라 주고 별표한 상품의 할인 소식도 알려 줘요." },
+    { label: "저장함", text: "담은 상품을 종류별로 골라 봐요." },
+    { label: "뭐 사지?", text: "일정을 적으면 그날 필요한 상품을 골라 줘요. 별표한 상품의 할인 소식도 여기서 봐요." },
     { label: "정리", text: "할인이 곧 끝나는 상품을 한 장씩 넘기며 살지 말지 정해요." },
     { label: "설정", text: "앱 받기, 아이폰 단축어, 휴지통이 있어요." },
   ],
   watchTitle: "스크린샷도 자동으로 담을 수 있어요",
   watchBody: "쇼핑하다 스크린샷을 찍으면 담을지 바로 물어봐요. 지금 켜 둘까요?",
-  startTitle: "이제 첫 상품을 담아 보세요",
+  startTitle: "첫 상품을 담아 보세요",
 };

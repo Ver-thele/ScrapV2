@@ -1,36 +1,32 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MainCategorySchema, type AddProductResponse, type Folder, type MainCategory, type Product } from "@/domain/product";
+import { MainCategorySchema, type AddProductResponse, type Folder, type Product } from "@/domain/product";
 import { fetchProducts, restoreProduct } from "@/lib/clientApi";
 import {
+  allSaved,
   filterInFolder,
   folderHref,
-  folderSummaries,
   MUST_BUY_LABEL,
-  mustBuyFolder,
+  savedChips,
   sortForFolder,
   subcategoriesOf,
 } from "@/lib/productView";
 import { UNDO_MS } from "@/lib/trash";
 import { Composer, type ComposerHandle } from "./Composer";
-import { FolderGrid } from "./FolderGrid";
 import { IosShortcutHint } from "./IosShortcutHint";
-import { MustBuyFilter } from "./MustBuyFilter";
-import { ArrowDownIcon, ChevronLeftIcon, HeartIcon } from "./icons";
+import { ArrowDownIcon } from "./icons";
 import { ProductCard } from "./ProductCard";
+import { SavedChips, TrashLink } from "./SavedChips";
 import { useToast } from "./Toast";
 
-/** 담은 폴더·카드를 강조하는 시간. */
+/** 담은 카드를 강조하는 시간. */
 const HIGHLIGHT_MS = 2400;
 
-type Highlight = { folder: MainCategory } | { card: string } | null;
-
 /**
- * SPEC §8.1 저장함(/saved)과 폴더 안(/saved/[folder], /saved/mustbuy). 하단 입력창으로 바로 담는다(§7.1).
- * 담기에 성공하면 목록을 다시 불러오고, 상품이 들어간 폴더(폴더 안이면 새 카드)를 잠깐 강조한다.
+ * SPEC §8.1 저장함(/saved = [전체])과 폴더(/saved/[folder], /saved/mustbuy). 위에 칩 줄(SAV-1), 아래 상품 그리드 하나.
+ * 하단 입력창으로 바로 담는다(§7.1). 담기에 성공하면 목록을 다시 불러오고 새 카드를 잠깐 강조한다.
  */
 export function SavedView(props: {
   folder: Folder | null;
@@ -44,9 +40,8 @@ export function SavedView(props: {
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>(props.initialProducts);
   const [trashCount, setTrashCount] = useState(props.trashCount);
-  const [highlight, setHighlight] = useState<Highlight>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
   const [sub, setSub] = useState<string | null>(null);
-  const [mustBuyOnly, setMustBuyOnly] = useState(false); // SAV-6
   const [dragging, setDragging] = useState(false);
   const [wantFocus, setWantFocus] = useState(false);
   const composer = useRef<ComposerHandle>(null);
@@ -82,12 +77,14 @@ export function SavedView(props: {
 
   useEffect(() => {
     setSub(null);
-    setMustBuyOnly(false); // 폴더를 나가면 꺼진다(SAV-6)
+    // 고른 칩이 칩 줄 밖(오른쪽)에 있으면 보이게 옮긴다
+    const chip = document.querySelector<HTMLElement>('.chips--folders [aria-current="page"]');
+    const row = chip?.parentElement;
+    if (chip && row) row.scrollLeft = Math.max(0, chip.offsetLeft - row.offsetLeft - 32);
   }, [folder]);
 
-  // SAV-1 선반에서 상품을 누르고 들어오면(#p-<id>) 그 카드로 스크롤하고 잠깐 강조한다
+  // SAV-1 #p-<id>로 들어오면 그 카드로 스크롤하고 잠깐 강조한다
   useEffect(() => {
-    if (!folder) return;
     const m = /^#p-(.+)$/.exec(window.location.hash);
     if (!m) return;
     let id: string;
@@ -96,27 +93,25 @@ export function SavedView(props: {
     } catch {
       return;
     }
-    setHighlight({ card: id });
+    setHighlight(id);
   }, [folder]);
 
   // 강조는 잠깐만
   useEffect(() => {
     if (!highlight) return;
     const t = setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
-    const id = "folder" in highlight ? `folder-${highlight.folder}` : `p-${highlight.card}`;
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "folder" in highlight ? "nearest" : "center" });
+    document.getElementById(`p-${highlight}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
     return () => clearTimeout(t);
   }, [highlight]);
 
   const isMustBuyFolder = folder === "mustbuy";
   const inFolder = useMemo(() => {
-    if (!folder) return [];
+    if (!folder) return allSaved(products);
     // SAV-2: 무조건 살 것 폴더 = 카테고리 무관, 결정 대기인 별 상품
-    if (folder === "mustbuy") return sortForFolder(products.filter((p) => p.mustBuy && p.status === "saved"));
-    return filterInFolder(products, folder, { sub: null, mustBuyOnly: false });
+    if (folder === "mustbuy") return sortForFolder(products.filter((p) => p.deletedAt === null && p.mustBuy && p.status === "saved"));
+    return filterInFolder(products, folder, null);
   }, [products, folder]);
-  const folders = useMemo(() => folderSummaries(products), [products]);
-  const mustBuy = useMemo(() => mustBuyFolder(products), [products]);
+  const chips = useMemo(() => savedChips(products), [products]);
 
   // SAV-4: 폴더가 비면 저장함으로 돌아간다
   useEffect(() => {
@@ -175,11 +170,11 @@ export function SavedView(props: {
             ? "휴지통에 있던 상품을 다시 꺼냈어요"
             : `'${main}' 폴더에 담았어요`;
       if (notice === "restored") setTrashCount((n) => Math.max(0, n - 1));
-      show({ text, action: folder === main ? undefined : { label: "보러 가기", href: folderHref(main) } });
-      if (folder === null) setHighlight({ folder: main });
-      else if (folder === main) {
+      const visibleHere = folder === null || folder === main;
+      show({ text, action: visibleHere ? undefined : { label: "보러 가기", href: folderHref(main) } });
+      if (visibleHere) {
         setSub(null);
-        setHighlight({ card: product.id });
+        setHighlight(product.id);
       }
     },
     [folder, load, show],
@@ -219,86 +214,54 @@ export function SavedView(props: {
   const onMessage = useCallback((text: string) => show({ text, error: true }), [show]);
 
   const subs = folder && folder !== "mustbuy" ? subcategoriesOf(folder, inFolder) : [];
-  // SAV-4·SAV-6: 소분류 칩과 "무조건 살 것 보기"를 함께 적용
-  const shown = folder && folder !== "mustbuy" ? filterInFolder(products, folder, { sub, mustBuyOnly }) : inFolder;
+  // SAV-4: 소분류 칩
+  const shown = folder && folder !== "mustbuy" && sub ? filterInFolder(products, folder, sub) : inFolder;
   const pending = inFolder.filter((p) => p.status === "saved").length;
+  const title = folder === null ? "저장함" : isMustBuyFolder ? MUST_BUY_LABEL : folder;
 
   return (
     <div className="page page--with-composer">
-      {folder ? (
+      <div className="page__head">
+        <h1 className="page__title">{title}</h1>
+        {inFolder.length > 0 ? (
+          <p className="page__count">{isMustBuyFolder ? `${inFolder.length}개` : `결정 대기 ${pending}개`}</p>
+        ) : null}
+        {demo ? <span className="pill">데모</span> : null}
+      </div>
+      {products.length > 0 ? <SavedChips chips={chips} current={folder ?? "all"} /> : null}
+      {subs.length >= 2 ? (
+        <div className="chips chips--sub" role="group" aria-label="소분류">
+          <button type="button" className="chip chip--sub" aria-pressed={sub === null} onClick={() => setSub(null)}>
+            전체
+          </button>
+          {subs.map((s) => (
+            <button key={s} type="button" className="chip chip--sub" aria-pressed={sub === s} onClick={() => setSub(s)}>
+              {s}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {folder === null && inFolder.length === 0 ? (
+        <section className="card empty" aria-live="polite">
+          <p className="empty__text">담은 상품이 없어요. 아래 입력창에 링크나 스크린샷을 넣어 주세요.</p>
+          <div className="empty__arrow">
+            <ArrowDownIcon />
+          </div>
+        </section>
+      ) : null}
+      <div className="product-grid">
+        {shown.map((p) => (
+          <div key={p.id} id={`p-${p.id}`}>
+            <ProductCard product={p} highlight={highlight === p.id} onChanged={onChanged} onDeleted={onDeleted} onMessage={onMessage} />
+          </div>
+        ))}
+      </div>
+      {folder === null ? (
         <>
-          <Link className="back-link" href="/saved">
-            <ChevronLeftIcon size={18} />
-            저장함
-          </Link>
-          <div className="page__head">
-            <h1 className="page__title">{isMustBuyFolder ? MUST_BUY_LABEL : folder}</h1>
-            <p className="page__count">
-              {isMustBuyFolder ? `${inFolder.length}개` : `${inFolder.length}개 · 결정 대기 ${pending}개`}
-            </p>
-            {isMustBuyFolder ? null : (
-              <div className="page__head-end">
-                <MustBuyFilter checked={mustBuyOnly} onChange={setMustBuyOnly} />
-              </div>
-            )}
-          </div>
-          {subs.length >= 2 ? (
-            <div className="chips" role="group" aria-label="소분류">
-              <button type="button" className="chip" aria-pressed={sub === null} onClick={() => setSub(null)}>
-                전체
-              </button>
-              {subs.map((s) => (
-                <button key={s} type="button" className="chip" aria-pressed={sub === s} onClick={() => setSub(s)}>
-                  {s}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {mustBuyOnly && shown.length === 0 ? (
-            <section className="card empty" aria-live="polite">
-              <p className="empty__text">이 폴더에는 무조건 살 것이 없어요</p>
-            </section>
-          ) : null}
-          <div className="product-grid">
-            {shown.map((p) => (
-              <div key={p.id} id={`p-${p.id}`}>
-                <ProductCard
-                  product={p}
-                  highlight={highlight !== null && "card" in highlight && highlight.card === p.id}
-                  onChanged={onChanged}
-                  onDeleted={onDeleted}
-                  onMessage={onMessage}
-                />
-              </div>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="page__head">
-            <h1 className="page__title">저장함</h1>
-            {demo ? <span className="pill">데모 모드</span> : null}
-          </div>
-          {products.length === 0 ? (
-            <section className="card empty" aria-live="polite">
-              <div className="empty__icon">
-                <HeartIcon size={28} />
-              </div>
-              <p className="empty__text">아직 담은 상품이 없어요. 아래 입력창에 상품 링크나 스크린샷을 넣어 보세요</p>
-              <div className="empty__arrow">
-                <ArrowDownIcon />
-              </div>
-            </section>
-          ) : null}
-          <FolderGrid
-            folders={folders}
-            mustBuy={mustBuy}
-            trashCount={trashCount}
-            highlight={highlight && "folder" in highlight ? highlight.folder : null}
-          />
+          <TrashLink count={trashCount} />
           {props.iosShortcutUrl ? <IosShortcutHint shortcutUrl={props.iosShortcutUrl} /> : null}
         </>
-      )}
+      ) : null}
 
       {dragging ? (
         <div className="drop-overlay" aria-hidden="true">

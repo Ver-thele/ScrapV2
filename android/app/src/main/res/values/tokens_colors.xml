@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 자동 생성 파일이에요. src/styles/tokens.css를 고친 뒤 npm run gen:android-tokens를 돌리세요. -->
 <resources>
-    <color name="scrap_bg">#FFFAFAF8</color>
+    <color name="scrap_bg">#FFF2F4F6</color>
     <color name="scrap_surface">#FFFFFFFF</color>
-    <color name="scrap_thumb">#FFECEBE6</color>
-    <color name="scrap_text">#FF161616</color>
-    <color name="scrap_sub">#FF6B6A65</color>
-    <color name="scrap_muted">#FF8F8E88</color>
-    <color name="scrap_line">#FFE5E4DE</color>
-    <color name="scrap_primary">#FFD9572B</color>
-    <color name="scrap_primary_strong">#FFBF4A1F</color>
-    <color name="scrap_primary_text">#FFB5441C</color>
-    <color name="scrap_primary_weak">#FFF7E7DF</color>
+    <color name="scrap_thumb">#FFE9ECEF</color>
+    <color name="scrap_text">#FF191F28</color>
+    <color name="scrap_sub">#FF4E5968</color>
+    <color name="scrap_muted">#FF636E7B</color>
+    <color name="scrap_line">#FFE5E8EB</color>
+    <color name="scrap_primary">#FF2F6FED</color>
+    <color name="scrap_primary_strong">#FF2862D9</color>
+    <color name="scrap_primary_text">#FF2558C4</color>
+    <color name="scrap_primary_weak">#FFEAF0FD</color>
     <color name="scrap_on_primary">#FFFFFFFF</color>
-    <color name="scrap_buy">#FF2E7D5B</color>
-    <color name="scrap_drop">#FFC23B22</color>
-    <color name="scrap_star">#FFD9572B</color>
+    <color name="scrap_buy">#FF12805A</color>
+    <color name="scrap_drop">#FFD92B3A</color>
+    <color name="scrap_star">#FF2F6FED</color>
 </resources>

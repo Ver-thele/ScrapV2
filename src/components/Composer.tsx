@@ -168,7 +168,7 @@ export function Composer(props: {
             rows={1}
             value={text}
             enterKeyHint="send"
-            placeholder="상품 링크를 붙여넣거나 스크린샷을 올려 주세요"
+            placeholder="상품 링크나 스크린샷 넣기"
             onChange={(e) => {
               setText(e.target.value);
               if (error) setError("");
@@ -206,7 +206,7 @@ function UploadingPopup({ readingPage }: { readingPage: boolean }) {
           {readingPage ? "상품 페이지를 읽는 중이에요" : "업로드 중…"}
         </h2>
         <p className="upload-pop__desc">
-          {readingPage ? "쇼핑몰이 링크 읽기를 막고 있어서 이 폰에서 직접 읽고 있어요." : "상품 정보를 읽고 있어요."}
+          {readingPage ? "이 쇼핑몰은 폰에서 직접 읽고 있어요." : "상품 정보를 읽고 있어요."}
           <br />
           잠시만 기다려 주세요.
         </p>

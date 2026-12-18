@@ -9,55 +9,59 @@ data class TokenShadow(val x: Dp, val y: Dp, val blur: Dp, val color: Color)
 
 object ScrapTokens {
     object Colors {
-        val Bg = Color(0xFFFAFAF8)
+        val Bg = Color(0xFFF2F4F6)
         val Surface = Color(0xFFFFFFFF)
-        val Thumb = Color(0xFFECEBE6)
-        val Text = Color(0xFF161616)
-        val Sub = Color(0xFF6B6A65)
-        val Muted = Color(0xFF8F8E88)
-        val Line = Color(0xFFE5E4DE)
-        val Primary = Color(0xFFD9572B)
-        val PrimaryStrong = Color(0xFFBF4A1F)
-        val PrimaryText = Color(0xFFB5441C)
-        val PrimaryWeak = Color(0xFFF7E7DF)
+        val Thumb = Color(0xFFE9ECEF)
+        val Text = Color(0xFF191F28)
+        val Sub = Color(0xFF4E5968)
+        val Muted = Color(0xFF636E7B)
+        val Line = Color(0xFFE5E8EB)
+        val Primary = Color(0xFF2F6FED)
+        val PrimaryStrong = Color(0xFF2862D9)
+        val PrimaryText = Color(0xFF2558C4)
+        val PrimaryWeak = Color(0xFFEAF0FD)
         val OnPrimary = Color(0xFFFFFFFF)
-        val Buy = Color(0xFF2E7D5B)
-        val Drop = Color(0xFFC23B22)
-        val Star = Color(0xFFD9572B)
+        val Buy = Color(0xFF12805A)
+        val Drop = Color(0xFFD92B3A)
+        val Star = Color(0xFF2F6FED)
     }
 
     /** 시스템 다크 모드 */
     object DarkColors {
-        val Bg = Color(0xFF141413)
-        val Surface = Color(0xFF1C1C1A)
-        val Thumb = Color(0xFF24231F)
-        val Text = Color(0xFFF2F1EC)
-        val Sub = Color(0xFFA5A49E)
-        val Muted = Color(0xFF7C7B76)
-        val Line = Color(0xFF2E2D2A)
-        val Primary = Color(0xFFE8693D)
-        val PrimaryStrong = Color(0xFFE8693D)
-        val PrimaryText = Color(0xFFF0875F)
-        val PrimaryWeak = Color(0xFF3A241B)
-        val OnPrimary = Color(0xFF141413)
-        val Buy = Color(0xFF5DBB8F)
-        val Drop = Color(0xFFF0806A)
-        val Star = Color(0xFFE8693D)
+        val Bg = Color(0xFF101214)
+        val Surface = Color(0xFF1B1E22)
+        val Thumb = Color(0xFF2A2E33)
+        val Text = Color(0xFFECEEF1)
+        val Sub = Color(0xFFA9B1BB)
+        val Muted = Color(0xFF868E99)
+        val Line = Color(0xFF2A2E33)
+        val Primary = Color(0xFF5B8DF5)
+        val PrimaryStrong = Color(0xFF5B8DF5)
+        val PrimaryText = Color(0xFF8FB4FF)
+        val PrimaryWeak = Color(0xFF1C2943)
+        val OnPrimary = Color(0xFF101214)
+        val Buy = Color(0xFF4CC38A)
+        val Drop = Color(0xFFFF6B76)
+        val Star = Color(0xFF5B8DF5)
     }
 
     object Dimens {
-        val RadiusCard = 4.dp
-        val RadiusBtn = 6.dp
-        val RadiusInput = 6.dp
-        val RadiusChip = 4.dp
+        val RadiusCard = 12.dp
+        val RadiusBtn = 10.dp
+        val RadiusInput = 10.dp
+        val RadiusChip = 999.dp
+        val RadiusSheet = 20.dp
+        val RadiusThumb = 8.dp
+        val RadiusBadge = 6.dp
         val NavW = 220.dp
         val TabbarH = 64.dp
         val ComposerH = 64.dp
         val ComposerMax = 720.dp
-        val ContentMax = 960.dp
+        val ContentMax = 1080.dp
         val Touch = 44.dp
     }
 
     object Shadows {
+        val ShadowRaised = TokenShadow(0.dp, 4.dp, 16.dp, Color(0x1400143C))
     }
 }

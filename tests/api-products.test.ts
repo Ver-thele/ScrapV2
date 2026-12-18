@@ -146,7 +146,7 @@ describe("§9 /api/products", () => {
     const { product } = await (await list.POST(new Request("http://localhost/api/products", { method: "POST", body: fd }))).json();
     const res = await one.PATCH(jsonReq("PATCH", { refreshDiscount: true }), ctx(product.id));
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("링크로 담은 상품만 할인 새로고침이 가능해요");
+    expect((await res.json()).error).toBe("링크로 담은 상품만 할인을 다시 확인할 수 있어요");
   });
 
   it("§9 PATCH 알 수 없는 본문은 400", async () => {

@@ -10,32 +10,20 @@ export function SavedSkeleton({ variant }: { variant: "folders" | "products" | "
         불러오는 중이에요
       </p>
       <div aria-hidden="true">
-        {variant === "folders" ? null : <div className="skel skel--back" />}
         <div className="page__head">
           <div className="skel skel--title" />
-          {variant === "folders" ? null : <div className="skel skel--line skel--count" />}
+          {variant === "trash" ? null : <div className="skel skel--line skel--count" />}
         </div>
 
-        {variant === "folders" ? (
-          <ul className="shelves">
-            {[0, 1, 2].map((i) => (
-              <li key={i} className="shelf">
-                <div className="shelf__head">
-                  <div className="skel skel--line skel--w40" />
-                </div>
-                <div className="shelf__row">
-                  {[0, 1, 2, 3].map((j) => (
-                    <div key={j} className="shelf__cell">
-                      <div className="shelf__thumb skel" />
-                    </div>
-                  ))}
-                </div>
-              </li>
+        {variant === "trash" ? null : (
+          <div className="chips chips--folders">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="skel skel--chip" />
             ))}
-          </ul>
-        ) : null}
+          </div>
+        )}
 
-        {variant === "products" ? (
+        {variant === "trash" ? null : (
           <div className="product-grid">
             {Array.from({ length: 6 }, (_, i) => (
               <div key={i}>
@@ -50,7 +38,7 @@ export function SavedSkeleton({ variant }: { variant: "folders" | "products" | "
               </div>
             ))}
           </div>
-        ) : null}
+        )}
 
         {variant === "trash" ? (
           <ul className="trash-list">

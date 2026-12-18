@@ -74,8 +74,8 @@ export default async function SettingsPage() {
             안드로이드 앱 받기
           </h2>
           <p className="card__desc">
-            앱에서는 쿠팡·네이버처럼 링크로 못 읽던 쇼핑몰도 담을 수 있고, 고른
-            쇼핑 앱에서 찍은 스크린샷을 바로 담아요.
+            앱에서는 쿠팡·네이버 상품도 담을 수 있어요. 쇼핑 앱에서 찍은
+            스크린샷도 바로 담아요.
           </p>
           <div className="card__actions">
             {apkUrl ? (
@@ -104,7 +104,7 @@ export default async function SettingsPage() {
               오른쪽 위 ⋮ 메뉴에서 “앱 설치”(또는 “홈 화면에 추가”)를 눌러요.
             </li>
             <li>
-              쇼핑 앱에서 상품을 공유할 때, 공유 목록에서 “Team 2 MVP”를 골라요.
+              쇼핑 앱에서 상품을 공유하고 목록에서 “Team 2 MVP”를 골라요.
             </li>
           </ol>
           <p className="card__desc">

@@ -14,7 +14,7 @@ import { DuplicateUrlError, type NewProduct, type Repo } from "@/server/repo/typ
  */
 
 export const LIMIT_MESSAGE = "오늘 분석 횟수를 다 썼어요. 내일 다시 시도해 주세요.";
-export const SCREENSHOT_REFRESH_MESSAGE = "링크로 담은 상품만 할인 새로고침이 가능해요";
+export const SCREENSHOT_REFRESH_MESSAGE = "링크로 담은 상품만 할인을 다시 확인할 수 있어요";
 
 /** 사용자가 고칠 수 있는 입력 문제(400). 문장은 그대로 화면에 보인다. */
 export class UserInputError extends Error {

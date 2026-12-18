@@ -291,7 +291,7 @@ describe("CARD-4 할인 새로고침", () => {
     const { product } = await service.addFromScreenshot(device, { filename: "a.png", mimeType: "image/png", data: PNG });
     const err = await service.refreshDiscount(device, product.id).catch((e) => e);
     expect(err).toBeInstanceOf(UserInputError);
-    expect(err.message).toBe("링크로 담은 상품만 할인 새로고침이 가능해요");
+    expect(err.message).toBe("링크로 담은 상품만 할인을 다시 확인할 수 있어요");
     expect(calls.discount).toHaveLength(0);
   });
 

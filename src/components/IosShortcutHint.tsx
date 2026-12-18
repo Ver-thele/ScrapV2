@@ -5,7 +5,7 @@ import { MeResponseSchema } from "@/domain/device";
 import { XIcon } from "./icons";
 
 /**
- * 저장함 첫 화면 아래 "아이폰에서 쓰고 싶으신가요?" 안내(SPEC §7.3).
+ * 저장함 첫 화면 아래 "아이폰에서 담는 법" 안내(SPEC §7.3).
  * 누르면 안내 시트가 열리고, [단축어 추가하기]를 누르면 기기 코드를 클립보드에 복사한 뒤
  * iCloud 단축어 링크로 이동한다. 단축어의 가져오기 질문에 그 코드를 붙여넣으면 된다.
  * 기기 코드는 화면에 보여 주지 않는다(SPEC §4: 코드는 설정 화면에서만 보여 준다).
@@ -67,7 +67,7 @@ export function IosShortcutHint({ shortcutUrl }: { shortcutUrl: string }) {
           </button>
         </div>
         <ol className="ios-sheet__steps">
-          <li>아래 버튼을 누르면 내 기기 코드가 복사되고, 단축어 추가 화면이 열려요.</li>
+          <li>아래 버튼을 누르면 기기 코드를 복사하고 단축어 추가 화면을 열어요.</li>
           <li>코드를 묻는 칸에 붙여넣고 [단축어 추가]를 눌러요.</li>
           <li>쇼핑 앱이나 사파리에서 공유 → “찜에 담기”를 누르면 저장함에 들어와요.</li>
         </ol>

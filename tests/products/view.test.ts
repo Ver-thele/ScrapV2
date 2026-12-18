@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Product } from "@/domain/product";
-import { discountBadge, folderSummaries, sortForFolder, subcategoriesOf } from "@/lib/productView";
+import { allSaved, discountBadge, discountPercent, folderSummaries, savedChips, sortForFolder, subcategoriesOf } from "@/lib/productView";
 
 const base: Product = {
   id: "p",
@@ -46,16 +46,6 @@ describe("SAV-1 폴더 요약", () => {
     const s = folderSummaries([p({ id: "a" }), p({ id: "b", deletedAt: "2026-12-02T00:00:00.000Z" })]);
     expect(s[0]?.count).toBe(1);
   });
-
-  it("SAV-1 모자이크 사진은 폴더 정렬 순서로 최대 3장(사진 없는 상품은 null)", () => {
-    const list = [
-      p({ id: "old", imageUrl: "o", createdAt: "2026-12-01T00:00:00.000Z" }),
-      p({ id: "new", imageUrl: "n", createdAt: "2026-12-03T00:00:00.000Z" }),
-      p({ id: "mid", imageUrl: null, createdAt: "2026-12-02T00:00:00.000Z" }),
-      p({ id: "older", imageUrl: "x", createdAt: "2026-11-01T00:00:00.000Z" }),
-    ];
-    expect(folderSummaries(list)[0]?.covers.map((c) => c.imageUrl)).toEqual(["n", null, "o"]);
-  });
 });
 
 describe("SAV-4 폴더 안 정렬", () => {
@@ -78,29 +68,91 @@ describe("SAV-4 폴더 안 정렬", () => {
 describe("CARD-2 할인 배지 (KST 달력 기준)", () => {
   const now = new Date("2026-12-04T03:00:00.000Z"); // KST 12/4 12:00
 
-  it("CARD-2 종료일까지 N일 → 'N일 후 종료', 3일 이상은 강조 안 함", () => {
-    expect(discountBadge(onSale("2026-12-09T14:59:59.000Z"), now)).toEqual({ text: "할인 5일 후 종료", urgent: false });
-    expect(discountBadge(onSale("2026-12-07T14:59:59.000Z"), now)).toEqual({ text: "할인 3일 후 종료", urgent: false });
+  it("CARD-2 종료일까지 N일 → 'N일 남음', 3일 이상은 강조 안 함", () => {
+    expect(discountBadge(onSale("2026-12-09T14:59:59.000Z"), now)).toEqual({ text: "5일 남음", urgent: false });
+    expect(discountBadge(onSale("2026-12-07T14:59:59.000Z"), now)).toEqual({ text: "3일 남음", urgent: false });
   });
 
-  it("CARD-2 2일 이하는 강조, 오늘이면 '할인 오늘 종료'", () => {
-    expect(discountBadge(onSale("2026-12-06T14:59:59.000Z"), now)).toEqual({ text: "할인 2일 후 종료", urgent: true });
-    expect(discountBadge(onSale("2026-12-04T14:59:59.000Z"), now)).toEqual({ text: "할인 오늘 종료", urgent: true });
+  it("CARD-2 2일 이하는 강조, 오늘이면 '오늘 마감'", () => {
+    expect(discountBadge(onSale("2026-12-06T14:59:59.000Z"), now)).toEqual({ text: "2일 남음", urgent: true });
+    expect(discountBadge(onSale("2026-12-04T14:59:59.000Z"), now)).toEqual({ text: "오늘 마감", urgent: true });
   });
 
   it("CARD-2 KST 자정 경계: UTC 15:00이 지나면 하루가 줄어든다", () => {
     const end = onSale("2026-12-06T14:59:59.000Z");
-    expect(discountBadge(end, new Date("2026-12-04T14:59:00.000Z"))?.text).toBe("할인 2일 후 종료");
-    expect(discountBadge(end, new Date("2026-12-04T15:00:00.000Z"))?.text).toBe("할인 1일 후 종료");
+    expect(discountBadge(end, new Date("2026-12-04T14:59:00.000Z"))?.text).toBe("2일 남음");
+    expect(discountBadge(end, new Date("2026-12-04T15:00:00.000Z"))?.text).toBe("1일 남음");
   });
 
-  it("CARD-2 할인 중인데 종료일이 없으면 '할인 중 · 종료일 미정'", () => {
-    expect(discountBadge(onSale(null), now)).toEqual({ text: "할인 중 · 종료일 미정", urgent: false });
+  it("CARD-2 할인 중인데 종료일이 없으면 '할인 중'", () => {
+    expect(discountBadge(onSale(null), now)).toEqual({ text: "할인 중", urgent: false });
   });
 
   it("CARD-2 이미 끝났거나, 할인이 아니거나, 결정한 상품은 배지 없음", () => {
     expect(discountBadge(onSale("2026-12-03T14:59:59.000Z"), now)).toBeNull();
     expect(discountBadge(p({}), now)).toBeNull();
     expect(discountBadge(onSale("2026-12-09T14:59:59.000Z", { status: "purchased" }), now)).toBeNull();
+  });
+});
+
+describe("SAV-1 저장함 칩 줄(M7)", () => {
+  it("SAV-1 [전체] 다음에 상품이 있는 대분류만 분류표 순서로, 개수는 휴지통을 뺀다", () => {
+    const list = [
+      p({ id: "a", category: { main: "하의", sub: "데님" } }),
+      p({ id: "b" }),
+      p({ id: "c", status: "purchased" }),
+      p({ id: "d", deletedAt: "2026-12-02T00:00:00.000Z" }),
+    ];
+    expect(savedChips(list).map((c) => [c.folder, c.label, c.count, c.href])).toEqual([
+      ["all", "전체", 3, "/saved"],
+      ["상의", "상의", 2, `/saved/${encodeURIComponent("상의")}`],
+      ["하의", "하의", 1, `/saved/${encodeURIComponent("하의")}`],
+    ]);
+  });
+
+  it("SAV-2 결정 대기인 무조건 살 것이 있으면 [전체] 바로 뒤에 무조건 살 것 칩(개수 = 결정 대기 별 상품)", () => {
+    const list = [p({ id: "a", mustBuy: true }), p({ id: "b", mustBuy: true, status: "purchased" }), p({ id: "c" })];
+    const chips = savedChips(list);
+    expect(chips.map((c) => c.folder)).toEqual(["all", "mustbuy", "상의"]);
+    expect(chips[1]).toMatchObject({ label: "무조건 살 것", count: 1, href: "/saved/mustbuy" });
+  });
+
+  it("SAV-2 별 켠 결정 대기 상품이 없으면 무조건 살 것 칩도 없다", () => {
+    expect(savedChips([p({ id: "a", mustBuy: true, status: "dropped" })]).map((c) => c.folder)).toEqual(["all", "상의"]);
+  });
+
+  it("SAV-1 상품이 없으면 [전체 0]만", () => {
+    expect(savedChips([]).map((c) => [c.folder, c.count])).toEqual([["all", 0]]);
+  });
+
+  it("SAV-1 [전체] 그리드는 휴지통을 빼고 SAV-4 정렬(무조건 살 것 → 결정 대기 → 최신순)", () => {
+    const list = [
+      p({ id: "old", createdAt: "2026-11-01T00:00:00.000Z" }),
+      p({ id: "new", createdAt: "2026-12-05T00:00:00.000Z", category: { main: "하의", sub: "데님" } }),
+      p({ id: "star", mustBuy: true, createdAt: "2026-10-01T00:00:00.000Z" }),
+      p({ id: "gone", deletedAt: "2026-12-02T00:00:00.000Z" }),
+    ];
+    expect(allSaved(list).map((x) => x.id)).toEqual(["star", "new", "old"]);
+  });
+});
+
+describe("CARD-1 할인율", () => {
+  const sale = (salePrice: number, originalPrice: number | null) =>
+    p({ discount: { isOnSale: true, salePrice, endsAt: null, fetchedAt: base.discount.fetchedAt }, originalPrice });
+
+  it("CARD-1 할인 중이고 정가가 더 비싸면 반올림한 할인율", () => {
+    expect(discountPercent(sale(40000, 50000))).toBe(20);
+    expect(discountPercent(sale(19900, 30000))).toBe(34);
+  });
+
+  it("CARD-1 할인이 아니거나, 정가가 없거나, 정가가 같거나 싸면 null", () => {
+    expect(discountPercent(p({ originalPrice: 60000 }))).toBeNull();
+    expect(discountPercent(sale(40000, null))).toBeNull();
+    expect(discountPercent(sale(40000, 40000))).toBeNull();
+    expect(discountPercent(sale(40000, 30000))).toBeNull();
+  });
+
+  it("CARD-1 1% 미만으로 반올림되면 null", () => {
+    expect(discountPercent(sale(40000, 40100))).toBeNull();
   });
 });

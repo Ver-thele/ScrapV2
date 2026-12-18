@@ -90,7 +90,7 @@ export function AlertsView() {
 
       {nothing ? (
         <section className="card empty">
-          <p className="empty__text">아직 볼 게 없어요. 위에 일정을 적어 두면 {NOTIFY_DAYS_BEFORE}일 전부터 어울리는 상품을 골라 드릴게요.</p>
+          <p className="empty__text">아직 볼 게 없어요. 일정을 적으면 {NOTIFY_DAYS_BEFORE}일 전부터 맞는 상품을 골라 드려요.</p>
         </section>
       ) : null}
 
@@ -260,8 +260,8 @@ function ScheduleCard({
           <p className="sched__title">{a.headline}</p>
           <p className="sched__sub">
             {a.items.length
-              ? `사기 좋은 저장 상품 ${a.items.length}개를 골라 봤어요`
-              : "이 일정에 맞는 저장 상품이 아직 없어요. 상품을 더 담아 보세요."}
+              ? `저장한 상품 중 ${a.items.length}개가 맞아요`
+              : "이 일정에 맞는 상품이 아직 없어요."}
           </p>
         </div>
         <div className="sched__actions">
@@ -398,7 +398,7 @@ function TriggerForm({ onError }: { onError: (e: unknown) => void }) {
         }}
       >
         <p className="trigger-form__desc">
-          일정을 적어 두면 {NOTIFY_DAYS_BEFORE}일 전부터 그날 필요한 상품을 저장함에서 골라 드려요.
+          {NOTIFY_DAYS_BEFORE}일 전부터 저장한 상품 중 맞는 걸 골라 드려요.
         </p>
         <div className="trigger-form__row">
           <input

@@ -35,7 +35,7 @@ const base: Product = {
 const p = (over: Partial<Product>): Product => ({ ...base, ...over });
 
 describe("SAV-2 무조건 살 것 폴더", () => {
-  it("SAV-2 결정 대기인 무조건 살 것이 있으면 폴더를 만든다(카테고리 무관, 개수·사진)", () => {
+  it("SAV-2 결정 대기인 무조건 살 것이 있으면 폴더를 만든다(카테고리 무관, 개수)", () => {
     const list = [
       p({ id: "a", mustBuy: true, imageUrl: "a", createdAt: "2026-12-02T00:00:00.000Z" }),
       p({ id: "b", mustBuy: true, category: { main: "신발", sub: "스니커즈" }, imageUrl: "b", createdAt: "2026-12-03T00:00:00.000Z" }),
@@ -43,7 +43,6 @@ describe("SAV-2 무조건 살 것 폴더", () => {
     ];
     const f = mustBuyFolder(list);
     expect(f?.count).toBe(2);
-    expect(f?.covers.map((c) => c.id)).toEqual(["b", "a"]);
   });
 
   it("SAV-2 없으면 폴더도 없다", () => {
@@ -124,7 +123,7 @@ describe("TR-3·TR-4 보관 기간 계산", () => {
   });
 });
 
-describe("SAV-6 폴더 안 '무조건 살 것 보기'", () => {
+describe("SAV-4 폴더 안 소분류 칩", () => {
   const list = [
     p({ id: "a", category: { main: "상의", sub: "니트" }, mustBuy: true }),
     p({ id: "b", category: { main: "상의", sub: "셔츠" }, mustBuy: true, status: "purchased" }),
@@ -134,22 +133,16 @@ describe("SAV-6 폴더 안 '무조건 살 것 보기'", () => {
   ];
   const ids = (xs: Product[]) => xs.map((x) => x.id);
 
-  it("SAV-6 끄면 그 대분류의 휴지통 밖 상품이 모두(정렬: 무조건 살 것 → 결정 대기 → 최신순)", () => {
-    expect(ids(filterInFolder(list, "상의", { sub: null, mustBuyOnly: false }))).toEqual(["a", "b", "c"]);
+  it("SAV-4 소분류를 안 고르면 그 대분류의 휴지통 밖 상품이 모두(정렬: 무조건 살 것 → 결정 대기 → 최신순)", () => {
+    expect(ids(filterInFolder(list, "상의", null))).toEqual(["a", "b", "c"]);
   });
 
-  it("SAV-6 켜면 그 폴더의 별 상품만 보인다(다른 폴더·휴지통은 제외, 결정한 별 상품은 포함)", () => {
-    expect(ids(filterInFolder(list, "상의", { sub: null, mustBuyOnly: true }))).toEqual(["a", "b"]);
-    expect(ids(filterInFolder(list, "하의", { sub: null, mustBuyOnly: true }))).toEqual(["d"]);
+  it("SAV-4 소분류를 고르면 그 소분류만", () => {
+    expect(ids(filterInFolder(list, "상의", "니트"))).toEqual(["a", "c"]);
+    expect(ids(filterInFolder(list, "상의", "셔츠"))).toEqual(["b"]);
   });
 
-  it("SAV-6 소분류 칩과 함께 적용된다", () => {
-    expect(ids(filterInFolder(list, "상의", { sub: "니트", mustBuyOnly: true }))).toEqual(["a"]);
-    expect(ids(filterInFolder(list, "상의", { sub: "셔츠", mustBuyOnly: true }))).toEqual(["b"]);
-    expect(ids(filterInFolder(list, "상의", { sub: "니트", mustBuyOnly: false }))).toEqual(["a", "c"]);
-  });
-
-  it("SAV-6 별 상품이 없으면 빈 목록", () => {
-    expect(filterInFolder(list, "아우터", { sub: null, mustBuyOnly: true })).toEqual([]);
+  it("SAV-4 상품이 없는 대분류는 빈 목록", () => {
+    expect(filterInFolder(list, "아우터", null)).toEqual([]);
   });
 });

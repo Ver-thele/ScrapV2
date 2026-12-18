@@ -7,24 +7,6 @@ import { daysBetweenKst, todayKst, toKstYmd } from "./kst";
 
 /** CARD-2: 종료까지 이 일수 이하면 강조. */
 export const URGENT_DISCOUNT_DAYS = 2;
-/** SAV-1: 폴더 모자이크 사진 수. */
-export const FOLDER_COVERS = 3;
-/** SAV-1(MVP 선반): 저장함 선반 한 줄에 보여 줄 상품 수. 나머지는 [전체 보기]. */
-export const SHELF_ITEMS = 10;
-
-/** 선반 한 칸. */
-export type ShelfItem = {
-  id: string;
-  name: string;
-  imageUrl: string | null;
-  main: MainCategory;
-  price: number;
-  mustBuy: boolean;
-};
-
-function shelfItem(p: Product): ShelfItem {
-  return { id: p.id, name: p.name, imageUrl: p.imageUrl, main: p.category.main, price: currentPrice(p), mustBuy: p.mustBuy };
-}
 
 /** SAV-4: 무조건 살 것 → 결정 대기 → 최신순. */
 export function sortForFolder(list: readonly Product[]): Product[] {
@@ -36,14 +18,7 @@ export function sortForFolder(list: readonly Product[]): Product[] {
   );
 }
 
-export type FolderSummary = {
-  main: MainCategory;
-  count: number;
-  pending: number;
-  covers: { id: string; imageUrl: string | null }[];
-  /** 선반 상품(폴더 정렬 순서, 최대 SHELF_ITEMS) */
-  items: ShelfItem[];
-};
+export type FolderSummary = { main: MainCategory; count: number; pending: number };
 
 /** SAV-1: 상품이 있는 대분류만, 분류표 순서. 휴지통은 세지 않는다. */
 export function folderSummaries(list: readonly Product[]): FolderSummary[] {
@@ -56,43 +31,45 @@ export function folderSummaries(list: readonly Product[]): FolderSummary[] {
         main,
         count: items.length,
         pending: items.filter((p) => p.status === "saved").length,
-        covers: items.slice(0, FOLDER_COVERS).map((p) => ({ id: p.id, imageUrl: p.imageUrl })),
-        items: items.slice(0, SHELF_ITEMS).map(shelfItem),
       },
     ];
   });
 }
 
-export type MustBuyFolder = { count: number; covers: { id: string; imageUrl: string | null }[]; items: ShelfItem[] };
+export type MustBuyFolder = { count: number };
 
 /** SAV-2: 결정 대기인 무조건 살 것(카테고리 무관)이 있으면 맨 앞 폴더. 없으면 null. 휴지통은 세지 않는다. */
 export function mustBuyFolder(list: readonly Product[]): MustBuyFolder | null {
   const items = sortForFolder(list.filter((p) => p.deletedAt === null && p.mustBuy && p.status === "saved"));
   if (items.length === 0) return null;
-  return {
-    count: items.length,
-    covers: items.slice(0, FOLDER_COVERS).map((p) => ({ id: p.id, imageUrl: p.imageUrl })),
-    items: items.slice(0, SHELF_ITEMS).map(shelfItem),
-  };
+  return { count: items.length };
 }
 
+/** SAV-1 [전체] 그리드: 휴지통을 빼고 SAV-4 정렬. */
+export function allSaved(list: readonly Product[]): Product[] {
+  return sortForFolder(list.filter((p) => p.deletedAt === null));
+}
+
+export type SavedChip = { folder: Folder | "all"; label: string; count: number; href: string };
+
 /**
- * SAV-4·SAV-6: 대분류 폴더 안에 보여 줄 상품. 휴지통은 뺀다.
- * mustBuyOnly = "무조건 살 것 보기"(별 켠 상품만, 상태 무관), sub = 소분류 칩. 정렬은 sortForFolder.
+ * SAV-1·SAV-2 저장함 위 칩 줄(M7): [전체] → [무조건 살 것](결정 대기 별 상품이 있을 때) → 상품이 있는 대분류(분류표 순서).
+ * 개수는 휴지통을 뺀다. 칩은 /saved, /saved/<폴더>로 가는 링크다.
  */
-export function filterInFolder(
-  list: readonly Product[],
-  main: MainCategory,
-  opts: { sub: string | null; mustBuyOnly: boolean },
-): Product[] {
+export function savedChips(list: readonly Product[]): SavedChip[] {
+  const live = list.filter((p) => p.deletedAt === null);
+  const must = mustBuyFolder(live);
+  return [
+    { folder: "all", label: "전체", count: live.length, href: "/saved" },
+    ...(must ? [{ folder: "mustbuy" as const, label: MUST_BUY_LABEL, count: must.count, href: folderHref("mustbuy") }] : []),
+    ...folderSummaries(live).map((f) => ({ folder: f.main, label: f.main, count: f.count, href: folderHref(f.main) })),
+  ];
+}
+
+/** SAV-4: 대분류 폴더 안에 보여 줄 상품(sub = 소분류 칩, null이면 전부). 휴지통은 뺀다. 정렬은 sortForFolder. */
+export function filterInFolder(list: readonly Product[], main: MainCategory, sub: string | null): Product[] {
   return sortForFolder(
-    list.filter(
-      (p) =>
-        p.deletedAt === null &&
-        p.category.main === main &&
-        (opts.sub === null || p.category.sub === opts.sub) &&
-        (!opts.mustBuyOnly || p.mustBuy),
-    ),
+    list.filter((p) => p.deletedAt === null && p.category.main === main && (sub === null || p.category.sub === sub)),
   );
 }
 
@@ -110,20 +87,29 @@ export function subcategoriesOf(main: MainCategory, list: readonly Product[]): s
 
 export type DiscountBadge = { text: string; urgent: boolean };
 
-/** CARD-2: 결정 대기 + 할인 중인 상품의 배지. 일수는 KST 달력 기준. */
+/** CARD-2: 결정 대기 + 할인 중인 상품의 사진 위 배지(짧게). 일수는 KST 달력 기준. */
 export function discountBadge(p: Product, now: Date = new Date()): DiscountBadge | null {
   if (p.status !== "saved" || !p.discount.isOnSale) return null;
   const { endsAt } = p.discount;
-  if (!endsAt) return { text: "할인 중 · 종료일 미정", urgent: false };
+  if (!endsAt) return { text: "할인 중", urgent: false };
   if (Date.parse(endsAt) < now.getTime()) return null;
   const days = daysBetweenKst(todayKst(now), toKstYmd(endsAt));
-  if (days <= 0) return { text: "할인 오늘 종료", urgent: true };
-  return { text: `할인 ${days}일 후 종료`, urgent: days <= URGENT_DISCOUNT_DAYS };
+  if (days <= 0) return { text: "오늘 마감", urgent: true };
+  return { text: `${days}일 남음`, urgent: days <= URGENT_DISCOUNT_DAYS };
 }
 
 /** 지금 파는 값(할인가 우선). */
 export function currentPrice(p: Product): number {
   return p.discount.isOnSale && p.discount.salePrice ? p.discount.salePrice : p.price;
+}
+
+/** CARD-1: 할인율(%). 할인 중이고 정가가 지금 값보다 비쌀 때만, 반올림해서 1% 이상일 때만. */
+export function discountPercent(p: Product): number | null {
+  if (!p.discount.isOnSale || !p.originalPrice) return null;
+  const now = currentPrice(p);
+  if (p.originalPrice <= now) return null;
+  const pct = Math.round((1 - now / p.originalPrice) * 100);
+  return pct >= 1 ? pct : null;
 }
 
 export function won(n: number): string {
@@ -148,11 +134,6 @@ export function parseFolder(param: string): Folder | null {
 
 export function folderHref(folder: Folder): string {
   return `/saved/${encodeURIComponent(folder)}`;
-}
-
-/** 선반 상품 → 폴더 안 그 상품 위치(카드 id가 p-<id>). */
-export function productHref(folder: Folder, id: string): string {
-  return `${folderHref(folder)}#p-${encodeURIComponent(id)}`;
 }
 
 /** 무조건 살 것 폴더 이름(SAV-2). */

@@ -1,37 +1,40 @@
 /*
  * 디자인 토큰(SPEC §10). 색·폰트·모양은 여기 변수만 쓴다. 컴포넌트에 hex 색을 쓰지 않는다.
- * MVP '정갈한 편집숍': 무채색 + 테라코타 한 색, 그림자 없음(1px 헤어라인), 모서리 0~6px, Pretendard.
+ * M7 '쿨톤 쇼핑앱': 쿨 그레이 바탕 + 흰 면, 포인트는 블루 한 색. 선 대신 면으로 나누고 모서리는 10~14px, Pretendard.
  * 다크는 시스템 설정을 따른다(아래 @media 블록). 안드로이드 Tokens.kt는 두 블록에서 만든다(NAT-T1).
  */
 :root {
   color-scheme: light dark;
 
   /* 면·글자 */
-  --bg: #fafaf8;
+  --bg: #f2f4f6;
   --surface: #ffffff;
-  --thumb: #ecebe6;
-  --text: #161616;
-  --sub: #6b6a65;
-  --muted: #8f8e88;
-  --line: #e5e4de;
+  --thumb: #e9ecef;
+  --text: #191f28;
+  --sub: #4e5968;
+  --muted: #636e7b;
+  --line: #e5e8eb;
 
-  /* 포인트: 테라코타. 면·점·별은 primary, 흰 글자를 얹는 버튼은 primary-strong(대비 4.5:1↑), 글자색은 primary-text */
-  --primary: #d9572b;
-  --primary-strong: #bf4a1f;
-  --primary-text: #b5441c;
-  --primary-weak: #f7e7df;
+  /* 포인트: 블루. 면·점·별은 primary, 흰 글자를 얹는 버튼은 primary-strong(대비 4.5:1↑), 글자색은 primary-text */
+  --primary: #2f6fed;
+  --primary-strong: #2862d9;
+  --primary-text: #2558c4;
+  --primary-weak: #eaf0fd;
   --on-primary: #ffffff;
-  --buy: #2e7d5b;
-  --drop: #c23b22;
-  --star: #d9572b;
+  --buy: #12805a;
+  --drop: #d92b3a;
+  --star: #2f6fed;
 
   /* 모양 */
-  --radius-card: 4px;
-  --radius-btn: 6px;
-  --radius-input: 6px;
-  --radius-chip: 4px;
+  --radius-card: 12px;
+  --radius-btn: 10px;
+  --radius-input: 10px;
+  --radius-chip: 999px;
+  --radius-sheet: 20px;
+  --radius-thumb: 8px;
+  --radius-badge: 6px;
   --shadow: none;
-  --shadow-raised: 0 0 0 1px var(--line);
+  --shadow-raised: 0 4px 16px rgba(0, 20, 60, 0.08);
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--primary-strong);
 
   /* 폰트 */
@@ -44,27 +47,28 @@
   --tabbar-h: 64px;
   --composer-h: 64px;
   --composer-max: 720px;
-  --content-max: 960px;
+  --content-max: 1080px;
   --touch: 44px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #141413;
-    --surface: #1c1c1a;
-    --thumb: #24231f;
-    --text: #f2f1ec;
-    --sub: #a5a49e;
-    --muted: #7c7b76;
-    --line: #2e2d2a;
+    --bg: #101214;
+    --surface: #1b1e22;
+    --thumb: #2a2e33;
+    --text: #eceef1;
+    --sub: #a9b1bb;
+    --muted: #868e99;
+    --line: #2a2e33;
 
-    --primary: #e8693d;
-    --primary-strong: #e8693d;
-    --primary-text: #f0875f;
-    --primary-weak: #3a241b;
-    --on-primary: #141413;
-    --buy: #5dbb8f;
-    --drop: #f0806a;
-    --star: #e8693d;
+    --primary: #5b8df5;
+    --primary-strong: #5b8df5;
+    --primary-text: #8fb4ff;
+    --primary-weak: #1c2943;
+    --on-primary: #101214;
+    --buy: #4cc38a;
+    --drop: #ff6b76;
+    --star: #5b8df5;
+    --shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.4);
   }
 }

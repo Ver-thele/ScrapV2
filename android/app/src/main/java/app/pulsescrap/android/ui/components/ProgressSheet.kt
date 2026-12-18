@@ -1,7 +1,6 @@
 package app.pulsescrap.android.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -17,9 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -47,8 +44,8 @@ data class SheetContent(
 }
 
 /**
- * 공유 받기·읽는 중 진행 시트. 웹과 같은 '정갈한 편집숍' 모양: 그림자 없이 위쪽 1px 헤어라인, 모서리 0~6px,
- * 굵은 제목, 테라코타 버튼. 색은 MaterialTheme(=ScrapTheme, 다크는 시스템 설정)에서 가져온다.
+ * 공유 받기·읽는 중 진행 시트. 웹과 같은 M7 '쿨톤 쇼핑앱' 모양: 선 없이 흰 면, 위 모서리 RadiusSheet,
+ * 블루 버튼, 보조 버튼은 회색 면. 색은 MaterialTheme(=ScrapTheme, 다크는 시스템 설정)에서 가져온다.
  * 바깥(어두운 막)을 누르면 onDismiss.
  */
 @Composable
@@ -62,8 +59,7 @@ fun ProgressSheet(content: SheetContent, onDismiss: () -> Unit) {
             Modifier
                 .widthIn(max = ScrapTokens.Dimens.ComposerMax)
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background, RoundedCornerShape(topStart = ScrapTokens.Dimens.RadiusCard, topEnd = ScrapTokens.Dimens.RadiusCard))
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(topStart = ScrapTokens.Dimens.RadiusCard, topEnd = ScrapTokens.Dimens.RadiusCard))
+                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(topStart = ScrapTokens.Dimens.RadiusSheet, topEnd = ScrapTokens.Dimens.RadiusSheet))
                 .clickable(interactionSource = noRipple, indication = null) {}
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 24.dp),
@@ -88,19 +84,18 @@ fun ProgressSheet(content: SheetContent, onDismiss: () -> Unit) {
                         )
                     }
                 }
-                Text(content.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                Text(content.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             }
             content.body?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (content.primary != null || content.secondary != null) {
                 Spacer(Modifier.size(4.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                     content.secondary?.let { (label, action) ->
-                        OutlinedButton(
+                        Button(
                             onClick = action,
                             modifier = Modifier.heightIn(min = ScrapTokens.Dimens.Touch),
                             shape = RoundedCornerShape(ScrapTokens.Dimens.RadiusBtn),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onSurface),
                         ) { Text(label) }
                     }
                     content.primary?.let { (label, action) ->

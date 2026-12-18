@@ -1,4 +1,4 @@
-/* 리셋 + 셸 레이아웃. 색·모양은 tokens.css 변수만 쓴다. MVP '정갈한 편집숍': 그림자 없음, 1px 헤어라인, 굵기로 위계. */
+/* 리셋 + 셸 레이아웃. 색·모양은 tokens.css 변수만 쓴다. M7 '쿨톤 쇼핑앱': 회색 바탕 위 흰 면, 선 대신 면으로 나눈다. */
 *,
 *::before,
 *::after {
@@ -65,7 +65,7 @@ a {
   display: flex;
   flex-direction: column;
   gap: 28px;
-  border-right: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .nav__brand {
@@ -73,14 +73,12 @@ a {
   align-items: center;
   gap: 8px;
   padding: 0 12px;
-  font-size: 21px;
-  font-weight: 900;
-  letter-spacing: -0.03em;
+  font-size: 19px;
+  font-weight: 700;
 }
 
 .wordmark {
-  font-weight: 900;
-  letter-spacing: -0.03em;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -92,8 +90,8 @@ a {
   font-size: 11px;
   font-weight: 700;
   padding: 2px 6px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
+  background: var(--bg);
   color: var(--sub);
 }
 
@@ -123,22 +121,11 @@ a {
   color: var(--text);
 }
 
-/* 선택 표시: 굵기 + 포인트 점 */
+/* 선택 표시: 글자색 + 굵기(데스크톱은 연회색 면) */
 .nav__link[aria-current="page"] {
   color: var(--text);
-  font-weight: 800;
-}
-
-.nav__link[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 4px;
-  height: 4px;
-  margin-top: -2px;
-  border-radius: 2px;
-  background: var(--primary);
+  font-weight: 600;
+  background: var(--bg);
 }
 
 .nav__badge {
@@ -157,7 +144,7 @@ a {
 
 .main {
   min-width: 0;
-  padding: 32px 32px 48px;
+  padding: 28px 32px 48px;
 }
 
 .page {
@@ -170,19 +157,17 @@ a {
 }
 
 .page__title {
-  margin: 0 0 20px;
-  font-size: 32px;
-  font-weight: 900;
-  line-height: 1.15;
-  letter-spacing: -0.035em;
+  margin: 0 0 16px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 /* ── 공통 조각 ──────────────────────────────────────────── */
 .card {
   background: var(--surface);
-  border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  padding: 20px;
+  padding: 18px;
 }
 
 .card + .card {
@@ -191,9 +176,8 @@ a {
 
 .card__title {
   margin: 0 0 4px;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .card__desc {
@@ -209,17 +193,17 @@ a {
   gap: 6px;
   min-height: var(--touch);
   padding: 0 18px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius-btn);
-  background: transparent;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
   color: var(--text);
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
-  transition: border-color 150ms ease, transform 80ms ease;
+  transition: background-color 150ms ease, transform 80ms ease;
 }
 
 .btn:hover:not(:disabled) {
-  border-color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
 }
 
 .btn:active:not(:disabled) {
@@ -227,13 +211,12 @@ a {
 }
 
 .btn--primary {
-  border-color: var(--primary-strong);
   background: var(--primary-strong);
   color: var(--on-primary);
 }
 
 .btn--primary:hover:not(:disabled) {
-  border-color: var(--primary-strong);
+  background: color-mix(in srgb, var(--primary-strong) 88%, var(--text));
 }
 
 .btn:disabled {
@@ -246,8 +229,8 @@ a {
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-chip);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
   color: var(--sub);
   font-size: 12px;
   font-weight: 700;
@@ -372,9 +355,9 @@ a {
   min-width: 0;
   min-height: var(--touch);
   padding: 0 14px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius-input);
-  background: var(--surface);
+  background: var(--bg);
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 14px;
@@ -427,9 +410,7 @@ a {
     right: 0;
     height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
     padding: 0 0 env(safe-area-inset-bottom);
-    background: var(--bg);
-    border-right: 0;
-    border-top: 1px solid var(--line);
+    background: var(--surface);
   }
 
   .nav__brand {
@@ -456,11 +437,8 @@ a {
     font-size: 11px;
   }
 
-  .nav__link[aria-current="page"]::before {
-    left: 50%;
-    top: auto;
-    bottom: 6px;
-    margin: 0 0 0 -2px;
+  .nav__link[aria-current="page"] {
+    background: transparent;
   }
 
   .nav__badge {
@@ -471,7 +449,7 @@ a {
   }
 
   .main {
-    padding: 20px 16px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 24px);
+    padding: 16px 12px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 24px);
   }
 
   .page--with-composer {
@@ -479,7 +457,7 @@ a {
   }
 
   .page__title {
-    font-size: 28px;
+    font-size: 22px;
   }
 
 }
