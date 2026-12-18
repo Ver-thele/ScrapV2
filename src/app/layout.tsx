@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { AppShell } from "@/components/AppShell";
+import { APP_DESCRIPTION, APP_NAME } from "@/lib/brand";
 import RegisterSW from "@/components/RegisterSW";
 import { touchCurrentDevice } from "@/server/currentDevice";
 import "@/styles/tokens.css";
@@ -17,8 +18,8 @@ const pretendard = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "스크랩",
-  description: "찜한 옷을 한곳에 모으고, 살지 말지 정하게 도와줘요.",
+  title: APP_NAME,
+  description: APP_DESCRIPTION,
 };
 
 export const viewport: Viewport = {

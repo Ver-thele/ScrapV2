@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">스크랩</string>
+    <string name="app_name">Team 2 MVP</string>
     <string name="channel_ingest">담기 결과</string>
     <string name="channel_screenshot">스크린샷 담기</string>
 </resources>

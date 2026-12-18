@@ -1,18 +1,19 @@
 import type { MetadataRoute } from "next";
+import { APP_DESCRIPTION, APP_NAME } from "@/lib/brand";
 
 // 매니페스트는 CSS 변수를 못 쓴다. 값은 src/styles/tokens.css의 --bg, --primary와 같게 맞춘다.
 const BG = "#F5F6F8";
 const PRIMARY = "#6C5CE7";
 
 /**
- * 웹앱 정보(SPEC §7.2). share_target 덕분에 안드로이드 공유 메뉴에 "스크랩"이 뜬다(/share 참고).
+ * 웹앱 정보(SPEC §7.2). share_target 덕분에 안드로이드 공유 메뉴에 서비스 이름(APP_NAME)이 뜬다(/share 참고).
  * 서비스 워커는 캐시하지 않는 최소 구현이다(public/sw.js).
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "스크랩",
-    short_name: "스크랩",
-    description: "찜한 옷을 한곳에 모으고, 살지 말지 정하게 도와줘요.",
+    name: APP_NAME,
+    short_name: APP_NAME,
+    description: APP_DESCRIPTION,
     start_url: "/saved",
     display: "standalone",
     background_color: BG,

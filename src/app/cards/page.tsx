@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { CardsView } from "@/components/CardsView";
 
-export const metadata: Metadata = { title: "정리 · 스크랩" };
+export const metadata: Metadata = { title: "정리 · Team 2 MVP" };
 
 /** SPEC §8.7 정리 카드(CLN-1·CLN-2). */
 export default function CardsPage() {

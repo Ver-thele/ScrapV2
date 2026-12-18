@@ -25,19 +25,19 @@ async function settingsHtml() {
 }
 
 describe("§8.8 SET-1 설정 화면", () => {
-  it("SET-1 내 기기 코드를 보여 주고 복사 버튼이 있다", async () => {
+  it("SET-1 '내 기기 코드'·'다른 기기에서 이어 쓰기'·'분석 모드' 카드는 없다", async () => {
     const html = await settingsHtml();
-    expect(html).toContain(CODE);
-    expect(html).toContain("내 기기 코드");
-    expect(html).toContain("복사");
+    expect(html).not.toContain("내 기기 코드");
+    expect(html).not.toContain("이어 쓰기");
+    expect(html).not.toContain("분석 모드");
+    expect(html).not.toContain("/link#");
   });
 
-  it("SET-1 다른 기기에서 이어 쓰기: 링크 복사 버튼과 코드 입력칸", async () => {
+  it("SET-1 기기 코드는 아이폰 단축어 카드 안의 [코드 복사]에만 있고 글자로 그리지 않는다", async () => {
     const html = await settingsHtml();
-    expect(html).toContain("이어 쓰기 링크 복사");
-    expect(html).toContain("다른 기기의 코드 붙여넣기");
-    // 링크는 누를 때 브라우저 주소로 만든다: 서버가 만든 HTML에는 /link#코드가 없다
-    expect(html).not.toContain("/link#");
+    const ios = html.slice(html.indexOf('id="ios-title"'), html.indexOf("</section>", html.indexOf('id="ios-title"')));
+    expect(ios).toContain("코드 복사");
+    expect(html).not.toContain(`>${CODE}<`);
   });
 
   it("SET-1·§7.3 아이폰 단축어 카드: env가 비어 있으면 '준비 중이에요', 받기 버튼 없음", async () => {
@@ -65,15 +65,10 @@ describe("§8.8 SET-1 설정 화면", () => {
     expect(html).toContain("삼성 인터넷");
   });
 
-  it("SET-1 데모 모드 여부와 휴지통 바로가기", async () => {
+  it("SET-1 휴지통 바로가기와 '사용법 다시 보기'", async () => {
     const html = await settingsHtml();
-    expect(html).toContain("데모 모드");
     expect(html).toContain('href="/trash"');
-  });
-
-  it("SET-1 실제 분석 모드면 '실제 분석'", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "k");
-    expect(await settingsHtml()).toContain("실제 분석");
+    expect(html).toContain("사용법 다시 보기");
   });
 });
 
@@ -97,16 +92,19 @@ describe("서버 컴포넌트 경계", () => {
 });
 
 describe("§4 기기 코드는 설정 밖에서 보이지 않는다", () => {
-  it("/link 화면은 코드를 그리지 않는다", async () => {
-    const { default: LinkPage } = await import("@/app/link/page");
-    const html = renderToStaticMarkup(createElement(LinkPage));
-    expect(html).not.toContain(CODE);
-  });
-
-  it("셸·내비에는 코드가 없다", async () => {
+  it("셸·내비에는 코드가 없고 서비스명은 'Team 2 MVP'", async () => {
     const { AppShell } = await import("@/components/AppShell");
     const html = renderToStaticMarkup(createElement(AppShell, null, "본문"));
     expect(html).not.toContain(CODE);
+    expect(html).toMatch(/Team.*2.*MVP/);
+    expect(html).not.toContain("스크랩");
+  });
+
+  it("§2 데모 모드(mock)이면 셸에 '데모' 표시, 실제 분석이면 없음", async () => {
+    const { AppShell } = await import("@/components/AppShell");
+    expect(renderToStaticMarkup(createElement(AppShell, null, "본문"))).toContain("데모");
+    vi.stubEnv("ANTHROPIC_API_KEY", "k");
+    expect(renderToStaticMarkup(createElement(AppShell, null, "본문"))).not.toContain("데모");
   });
 });
 

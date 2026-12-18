@@ -9,7 +9,7 @@ vi.mock("next/headers", () => ({
   },
 }));
 
-const WRONG = "기기 코드가 맞지 않아요. 스크랩 설정 화면에서 코드를 다시 복사해 주세요.";
+const WRONG = "기기 코드가 맞지 않아요. Team 2 MVP 설정 화면에서 코드를 다시 복사해 주세요.";
 
 let png: Uint8Array<ArrayBuffer>;
 beforeAll(async () => {

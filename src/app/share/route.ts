@@ -11,7 +11,7 @@ const PAGE_HEAD = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#F5F6F8">
-<title>업로드 중 · 스크랩</title>
+<title>업로드 중 · Team 2 MVP</title>
 <style>
   html,body{margin:0;height:100%;background:#F5F6F8;color:#191F28;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
   .dim{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(25,31,40,.35)}

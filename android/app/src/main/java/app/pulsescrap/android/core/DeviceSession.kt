@@ -4,7 +4,7 @@ import android.webkit.CookieManager
 
 /**
  * SPEC §14 NAT-2 웹앱과 같은 저장함: 기기 코드는 웹앱이 발급한 sid 쿠키다(SPEC §4, 방식은 바꾸지 않는다).
- * 앱 WebView의 쿠키 저장소가 정본이라, 이어 쓰기(/link)로 쿠키가 바뀌면 네이티브 요청도 바로 따라간다.
+ * 앱 WebView의 쿠키 저장소가 정본이라, 이어 쓰기로 쿠키가 바뀌면 네이티브 요청도 바로 따라간다.
  * 값은 로그·알림·오류 문장에 남기지 않는다.
  */
 object DeviceSession {

@@ -21,6 +21,3 @@ export const MeResponseSchema = z.object({
 });
 export type MeResponse = z.infer<typeof MeResponseSchema>;
 
-/** POST /api/link 요청 (SPEC §9). 응답은 {ok: true}이고 sid 쿠키가 바뀐다. */
-export const LinkRequestSchema = z.object({ code: z.string() });
-export type LinkRequest = z.infer<typeof LinkRequestSchema>;

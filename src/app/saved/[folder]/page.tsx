@@ -12,7 +12,7 @@ type Props = { params: Promise<{ folder: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const folder = parseFolder((await params).folder);
-  return { title: folder ? `${folder === "mustbuy" ? MUST_BUY_LABEL : folder} · 스크랩` : "스크랩" };
+  return { title: folder ? `${folder === "mustbuy" ? MUST_BUY_LABEL : folder} · Team 2 MVP` : "Team 2 MVP" };
 }
 
 /**

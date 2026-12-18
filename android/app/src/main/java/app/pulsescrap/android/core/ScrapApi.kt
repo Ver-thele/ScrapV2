@@ -78,7 +78,7 @@ class ScrapApi(
         header("Cookie", "sid=$code").header("User-Agent", "Mozilla/5.0 (Android) ${AppConfig.userAgentSuffix}")
 
     companion object {
-        const val NO_SESSION = "스크랩 앱을 한 번 열어 주세요. 저장함 정보를 아직 받지 못했어요."
+        const val NO_SESSION = "Team 2 MVP 앱을 한 번 열어 주세요. 저장함 정보를 아직 받지 못했어요."
         const val NETWORK_ERROR = "인터넷 연결을 확인하고 다시 시도해 주세요."
         private val JSON = "application/json; charset=utf-8".toMediaType()
         private val json = Json { encodeDefaults = false; explicitNulls = false }
