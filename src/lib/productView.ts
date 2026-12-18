@@ -139,6 +139,11 @@ const CATEGORY_COLOR: Record<MainCategory, string> = {
   신발: "var(--cat-shoes)",
   가방: "var(--cat-bag)",
   액세서리: "var(--cat-acc)",
+  뷰티: "var(--cat-etc)",
+  식품: "var(--cat-etc)",
+  "디지털·가전": "var(--cat-etc)",
+  리빙: "var(--cat-etc)",
+  "취미·스포츠": "var(--cat-etc)",
   기타: "var(--cat-etc)",
 };
 export function categoryColor(main: MainCategory): string {

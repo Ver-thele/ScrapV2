@@ -7,13 +7,17 @@ import { makeThumbnail } from "./thumbnail";
  * 실제 분석 없이 입력(URL/파일명)을 해시해 결정론적인 샘플 상품을 돌려주는 가짜 추출기.
  * 실제 추출기로 교체할 때는 Extractor 인터페이스(contracts/a-interface.ts)만 지키면 됩니다.
  */
-const CATALOG: Array<{ name: string; brand: string; price: number; original: number | null; season: ExtractedProduct["attributes"]["season"]; formality: "casual" | "smart_casual" | "formal"; color: string }> = [
+const CATALOG: Array<{ name: string; brand: string; price: number; original: number | null; season: ExtractedProduct["attributes"]["season"]; formality: "casual" | "smart_casual" | "formal" | null; color: string | null }> = [
   { name: "헤링본 울 니트", brand: "목업브랜드", price: 69000, original: 99000, season: ["fall", "winter"], formality: "casual", color: "그레이" },
   { name: "스트레이트 슬랙스", brand: "목업브랜드", price: 52000, original: null, season: ["spring", "fall"], formality: "smart_casual", color: "블랙" },
   { name: "미니멀 레더 로퍼", brand: "목업브랜드", price: 169000, original: 210000, season: ["spring", "fall"], formality: "formal", color: "브라운" },
   { name: "후드 집업 자켓", brand: "목업브랜드", price: 84000, original: 110000, season: ["spring", "fall"], formality: "casual", color: "네이비" },
   { name: "코튼 반팔 티셔츠", brand: "목업브랜드", price: 19900, original: null, season: ["summer"], formality: "casual", color: "화이트" },
   { name: "숏 다운 패딩", brand: "목업브랜드", price: 199000, original: 289000, season: ["winter"], formality: "casual", color: "블랙" },
+  // EXT-2 쇼핑 전반: 옷이 아니면 계절·격식·색은 비운다
+  { name: "수분 크림 50ml", brand: "목업뷰티", price: 28000, original: 35000, season: [], formality: null, color: null },
+  { name: "노이즈캔슬링 무선 이어폰", brand: "목업전자", price: 189000, original: 229000, season: [], formality: null, color: null },
+  { name: "원터치 캠핑 텐트", brand: "목업아웃도어", price: 129000, original: null, season: [], formality: null, color: null },
 ];
 
 function hash(s: string): number {
