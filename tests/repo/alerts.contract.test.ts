@@ -43,6 +43,33 @@ describe.each(impls)("repo 계약: triggers·alert_dismissals (%s)", (_name, mak
     expect(await repo.triggers.list(d)).toEqual([]);
   });
 
+  it("SCH-1 해석 결과(interpretation)를 저장하고 읽는다. 없으면 null", async () => {
+    const repo = make();
+    const d = await device(repo);
+    const interpretation = {
+      occasion: "캠핑",
+      categories: [{ main: "취미·스포츠" as const, sub: "캠핑/아웃도어" }],
+      keywords: ["텐트"],
+      formality: [],
+      styleTags: [],
+    };
+    const t = await repo.triggers.insert(d, { ...trig("2026-12-12", "2026-12-05", "캠핑"), interpretation });
+    expect(t.interpretation).toEqual(interpretation);
+    expect((await repo.triggers.list(d))[0]?.interpretation).toEqual(interpretation);
+    const plain = await repo.triggers.insert(d, trig("2026-12-20", "2026-12-13"));
+    expect(plain.interpretation ?? null).toBeNull();
+  });
+
+  it("SCH-5 날짜 고치기: date·notifyOn을 바꾸고, 다른 기기 일정은 null", async () => {
+    const repo = make();
+    const a = await device(repo);
+    const b = await device(repo);
+    const t = await repo.triggers.insert(a, trig("2026-12-09", "2026-12-02"));
+    expect(await repo.triggers.setDate(b, t.id, "2026-12-20", "2026-12-13")).toBeNull();
+    expect(await repo.triggers.setDate(a, "not-a-uuid", "2026-12-20", "2026-12-13")).toBeNull();
+    expect(await repo.triggers.setDate(a, t.id, "2026-12-20", "2026-12-13")).toMatchObject({ date: "2026-12-20", notifyOn: "2026-12-13" });
+  });
+
   it("기기 분리 다른 기기의 일정은 목록에 없고 확인·삭제도 안 된다(이상한 id도 null)", async () => {
     const repo = make();
     const a = await device(repo);

@@ -123,6 +123,26 @@ describe("SCH POST /api/triggers", () => {
     expect((await trigger.DELETE(get(), ctx(t.id))).status).toBe(404);
   });
 
+  it("SCH-1 저장한 일정에는 해석 결과(interpretation)가 남는다(키 없음 → 규칙 예비)", async () => {
+    const { triggers } = await routes();
+    const t = TriggerResponseSchema.parse(await (await triggers.POST(jsonReq("POST", { text: "다음주 수요일 결혼식" }))).json()).trigger;
+    expect(t.interpretation?.occasion).toBe("결혼식");
+    expect(t.interpretation?.styleTags).toContain("결혼식");
+  });
+
+  it("SCH-5 PATCH {date}로 날짜를 고치면 notifyOn도 바뀐다. 지난 날짜·잘못된 형식은 400, 다른 기기 일정은 404", async () => {
+    const { triggers, trigger, } = await routes();
+    const t = TriggerResponseSchema.parse(await (await triggers.POST(jsonReq("POST", { text: "다음주 수요일 결혼식" }))).json()).trigger;
+    const res = await trigger.PATCH(jsonReq("PATCH", { date: "2026-12-20" }), ctx(t.id));
+    expect(res.status).toBe(200);
+    expect(TriggerResponseSchema.parse(await res.json()).trigger).toMatchObject({ date: "2026-12-20", notifyOn: "2026-12-13" });
+    expect((await trigger.PATCH(jsonReq("PATCH", { date: "2026-12-01" }), ctx(t.id))).status).toBe(400);
+    expect((await trigger.PATCH(jsonReq("PATCH", { date: "12/20" }), ctx(t.id))).status).toBe(400);
+    expect((await trigger.PATCH(jsonReq("PATCH", { date: "2026-12-20", dismissed: true }), ctx(t.id))).status).toBe(400);
+    cookieValue = randomUUID();
+    expect((await trigger.PATCH(jsonReq("PATCH", { date: "2026-12-21" }), ctx(t.id))).status).toBe(404);
+  });
+
   it("SCH-3 일정 알림에 결정 대기 상품 추천이 붙는다(최대 6개, 이유 칩)", async () => {
     const { triggers } = await routes();
     for (let i = 0; i < 3; i++) await addOnSale();

@@ -3,19 +3,21 @@ import type { DeviceCode } from "@/domain/device";
 import type { Product } from "@/domain/product";
 import { buildCleanupCards, buildMustBuyAlerts, buildScheduleAlerts, countBadge, productIdOfAlertKey } from "@/lib/alerts";
 import { addDaysKst, isYmd, todayKst } from "@/lib/kst";
-import { NOTIFY_DAYS_BEFORE, parseEvent } from "@/lib/schedule";
+import { NO_DATE_MESSAGE, NOTIFY_DAYS_BEFORE } from "@/lib/schedule";
+import { createRuleInterpreter, type ScheduleInterpreter } from "@/server/schedule/interpreter";
 import { NotFoundError, UserInputError } from "@/server/products/service";
 import type { Repo } from "@/server/repo/types";
 
 /**
  * 알림·일정·정리 카드(SPEC §8.3 MB-3~6, §8.5, §8.6, §8.7). 라우트는 이 서비스만 부르고, 저장소는 repo로만 닿는다.
  * 알림은 조회할 때 계산한다(크론·푸시 없음). 모든 함수는 deviceId를 첫 인자로 받는다.
- * 일정 입력 검사는 이전 triggerStore.add를 옮겼다.
+ * 일정 입력 검사는 이전 triggerStore.add를 옮겼다. 일정 문장은 interpreter(Haiku, 예비 규칙)가 한 번 읽고 해석을 같이 저장한다(SCH-1).
  */
 
 export const TRIGGER_NOT_FOUND = "일정을 찾을 수 없어요.";
 export const ALERT_NOT_FOUND = "알림을 찾을 수 없어요.";
-export const NO_DATE_MESSAGE = "날짜를 찾지 못했어요. '다음주 수요일', '12월 20일'처럼 적거나 날짜를 골라 주세요.";
+export { NO_DATE_MESSAGE } from "@/lib/schedule";
+export const BAD_DATE_MESSAGE = "날짜 형식이 올바르지 않아요.";
 export const PAST_DATE_MESSAGE = "이미 지난 날짜예요.";
 /** 일정 문장 최대 길이. */
 export const TRIGGER_TEXT_MAX = 100;
@@ -23,6 +25,8 @@ export const TRIGGER_TEXT_MAX = 100;
 export interface AlertServiceDeps {
   repo: Repo;
   now?: () => Date;
+  /** 일정 해석기. 없으면 규칙 파서 */
+  interpreter?: ScheduleInterpreter;
 }
 
 export interface AlertService {
@@ -34,6 +38,8 @@ export interface AlertService {
   addTrigger(deviceId: DeviceCode, text: string, date?: string): Promise<Trigger>;
   /** SCH-4 확인·다시 보기. */
   setTriggerDismissed(deviceId: DeviceCode, id: string, dismissed: boolean): Promise<Trigger>;
+  /** SCH-5 날짜 고치기. 지난 날짜는 거절. */
+  setTriggerDate(deviceId: DeviceCode, id: string, date: string): Promise<Trigger>;
   /** SCH-4 일정 지우기. */
   removeTrigger(deviceId: DeviceCode, id: string): Promise<void>;
   /** GET /api/cards (CLN-1). */
@@ -43,6 +49,7 @@ export interface AlertService {
 export function createAlertService(deps: AlertServiceDeps): AlertService {
   const { repo } = deps;
   const now = deps.now ?? (() => new Date());
+  const interpreter = deps.interpreter ?? createRuleInterpreter();
 
   return {
     async overview(deviceId) {
@@ -70,21 +77,37 @@ export function createAlertService(deps: AlertServiceDeps): AlertService {
       const trimmed = text.trim();
       if (!trimmed) throw new UserInputError("일정을 입력해 주세요.");
       if (trimmed.length > TRIGGER_TEXT_MAX) throw new UserInputError(`일정은 ${TRIGGER_TEXT_MAX}자 안으로 적어 주세요.`);
-      if (date !== undefined && !isYmd(date)) throw new UserInputError("날짜 형식이 올바르지 않아요.");
+      if (date !== undefined && !isYmd(date)) throw new UserInputError(BAD_DATE_MESSAGE);
       const at = now();
-      const parsed = parseEvent(trimmed, at);
-      const when = date ?? parsed.date;
+      // 고른 날짜가 이미 지났으면 해석(모델 호출)도 하지 않는다
+      if (date !== undefined && date < todayKst(at)) throw new UserInputError(PAST_DATE_MESSAGE);
+      const read = await interpreter.interpret(trimmed, at);
+      const when = date ?? read.date;
       if (!when) throw new UserInputError(NO_DATE_MESSAGE);
       if (when < todayKst(at)) throw new UserInputError(PAST_DATE_MESSAGE);
       return repo.triggers.insert(
         deviceId,
-        { text: trimmed, title: parsed.title, date: when, notifyOn: addDaysKst(when, -NOTIFY_DAYS_BEFORE) },
+        {
+          text: trimmed,
+          title: read.title,
+          date: when,
+          notifyOn: addDaysKst(when, -NOTIFY_DAYS_BEFORE),
+          interpretation: read.interpretation,
+        },
         at,
       );
     },
 
     async setTriggerDismissed(deviceId, id, dismissed) {
       const t = await repo.triggers.setDismissed(deviceId, id, dismissed);
+      if (!t) throw new NotFoundError(TRIGGER_NOT_FOUND);
+      return t;
+    },
+
+    async setTriggerDate(deviceId, id, date) {
+      if (!isYmd(date)) throw new UserInputError(BAD_DATE_MESSAGE);
+      if (date < todayKst(now())) throw new UserInputError(PAST_DATE_MESSAGE);
+      const t = await repo.triggers.setDate(deviceId, id, date, addDaysKst(date, -NOTIFY_DAYS_BEFORE));
       if (!t) throw new NotFoundError(TRIGGER_NOT_FOUND);
       return t;
     },

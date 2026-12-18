@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useBadge } from "./AlertsProvider";
-import { BellIcon, CardsIcon, GearIcon, HeartIcon } from "./icons";
+import { BagIcon, CardsIcon, GearIcon, HeartIcon } from "./icons";
 
 type NavItem = {
   href: string;
@@ -14,10 +14,10 @@ type NavItem = {
   alsoActive?: string[];
 };
 
-/** SPEC §10: 저장함·알림·정리·설정 4개. 배지(NOTI-2)는 AlertsProvider가 /api/alerts로 센다. */
+/** SPEC §10: 저장함·뭐 사지?·정리·설정 4개('뭐 사지?' 경로는 앱 호환을 위해 /alerts 그대로). 배지(NOTI-2)는 AlertsProvider가 /api/alerts로 센다. */
 const ITEMS: NavItem[] = [
   { href: "/saved", label: "저장함", icon: <HeartIcon />, alsoActive: ["/trash"] },
-  { href: "/alerts", label: "알림", icon: <BellIcon />, badgeLabel: (n) => `새 알림 ${n}개` },
+  { href: "/alerts", label: "뭐 사지?", icon: <BagIcon />, badgeLabel: (n) => `새 소식 ${n}개` },
   { href: "/cards", label: "정리", icon: <CardsIcon />, badgeLabel: (n) => `정리할 카드 ${n}개` },
   { href: "/settings", label: "설정", icon: <GearIcon /> },
 ];

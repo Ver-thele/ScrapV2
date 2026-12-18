@@ -196,7 +196,7 @@ export function createMemoryRepo(): Repo {
           .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
       },
       async insert(deviceId, input, now = new Date()) {
-        const trigger: Trigger = { id: randomUUID(), ...input, dismissed: false, createdAt: now.toISOString() };
+        const trigger: Trigger = { id: randomUUID(), ...input, interpretation: input.interpretation ?? null, dismissed: false, createdAt: now.toISOString() };
         triggers.set(trigger.id, { deviceId, trigger });
         return { ...trigger };
       },
@@ -204,6 +204,13 @@ export function createMemoryRepo(): Repo {
         const row = triggers.get(id);
         if (!row || row.deviceId !== deviceId) return null;
         row.trigger.dismissed = dismissed;
+        return { ...row.trigger };
+      },
+      async setDate(deviceId, id, date, notifyOn) {
+        const row = triggers.get(id);
+        if (!row || row.deviceId !== deviceId) return null;
+        row.trigger.date = date;
+        row.trigger.notifyOn = notifyOn;
         return { ...row.trigger };
       },
       async remove(deviceId, id) {

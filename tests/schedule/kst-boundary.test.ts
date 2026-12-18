@@ -4,7 +4,7 @@ import type { Trigger } from "@/domain/alert";
 import { buildCleanupCards, buildMustBuyAlerts, buildScheduleAlerts, mustBuyAlertFor } from "@/lib/alerts";
 import { endOfDayKst } from "@/lib/kst";
 import { recommendForEvent } from "@/lib/recommend";
-import { findOccasion, parseEvent, previewText } from "@/lib/schedule";
+import { findOccasion, parseEvent, savedText } from "@/lib/schedule";
 import { createAlertService } from "@/server/alerts/service";
 import { createMemoryRepo } from "@/server/repo/memory";
 import { buildFixtures } from "../helpers/fixtures";
@@ -53,11 +53,11 @@ describe("SCH-1 KST 자정 경계에서 '오늘'이 바뀐다", () => {
     expect(parseEvent("2026-02-31 여행", BEFORE).date).toBeNull();
   });
 
-  it("SCH-2 미리보기: '12월 9일 (수) · 결혼식 · 결혼식에 어울리는 옷을 골라 드릴게요'", () => {
-    const parsed = parseEvent("다음주 수요일 결혼식", BEFORE);
-    expect(previewText(parsed)).toBe("12월 9일 (수) · 결혼식 · 결혼식에 어울리는 옷을 골라 드릴게요");
-    expect(previewText(parseEvent("친구 만나기", BEFORE))).toBeNull();
-    expect(previewText(parseEvent("친구 만나기", BEFORE), "2026-12-24")).toBe("12월 24일 (목) · 친구 만나기");
+  it("SCH-2 저장 확인 문장: '12월 9일 (수) 결혼식으로 저장했어요', 받침 없으면 '로'", () => {
+    expect(savedText("결혼식", "2026-12-09")).toBe("12월 9일 (수) 결혼식으로 저장했어요");
+    expect(savedText("캠핑 가기", "2026-12-12")).toBe("12월 12일 (토) 캠핑 가기로 저장했어요");
+    expect(savedText("홈파티", "2026-12-24")).toBe("12월 24일 (목) 홈파티로 저장했어요");
+    expect(savedText("MT", "2026-12-24")).toBe("12월 24일 (목) MT(으)로 저장했어요");
   });
 });
 

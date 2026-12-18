@@ -4,18 +4,18 @@ import { useEffect, useMemo, useState } from "react";
 import type { MustBuyAlert, Recommendation, ScheduleAlert } from "@/domain/alert";
 import type { Product } from "@/domain/product";
 import { splitScheduleAlerts } from "@/lib/alerts";
-import { addTrigger, deleteTrigger, dismissAlert, setTriggerDismissed } from "@/lib/clientApi";
-import { formatKst } from "@/lib/kst";
+import { addTrigger, deleteTrigger, dismissAlert, setTriggerDate, setTriggerDismissed } from "@/lib/clientApi";
+import { formatKst, todayKst } from "@/lib/kst";
 import { categoryColor, currentPrice, won } from "@/lib/productView";
-import { NOTIFY_DAYS_BEFORE, parseEvent, previewText } from "@/lib/schedule";
+import { NO_DATE_MESSAGE, NOTIFY_DAYS_BEFORE, savedText } from "@/lib/schedule";
 import { useAlerts } from "./AlertsProvider";
 import { CalendarIcon, HangerIcon, StarIcon } from "./icons";
 import { AlertsSkeleton } from "./SavedSkeleton";
 import { useToast } from "./Toast";
 
 /**
- * SPEC §8.6 알림 화면(이전 b/alerts/AlertsView 이식 + 무조건 살 것).
- * NOTI-1 순서: 무조건 살 것 → 지금 볼 일정 알림 → 일정 입력칸 → 예정된 알림 → 확인한 알림.
+ * SPEC §8.6 '뭐 사지?' 화면(이전 b/alerts/AlertsView 이식 + 무조건 살 것 + MVP 일정 해석).
+ * NOTI-1 순서: 일정 입력칸 → 지금 볼 일정 → 무조건 살 것 → 예정된 일정 → 확인한 일정.
  * 데이터는 AlertsProvider(GET /api/alerts 한 번)에서 받는다. 바꾸면 화면에서 먼저 반영하고(낙관적),
  * clientApi가 띄운 변경 이벤트로 다시 받아 맞춘다(NOTI-3).
  */
@@ -81,9 +81,32 @@ export function AlertsView() {
 
   return (
     <div className="page page--narrow">
-      <h1 className="page__title">알림</h1>
+      <h1 className="page__title">뭐 사지?</h1>
       {loaded && !data && error ? <p className="alerts__error" role="alert">{error}</p> : null}
       {!loaded ? <AlertsSkeleton /> : null}
+
+      <TriggerForm onError={fail} />
+
+      {nothing ? (
+        <section className="card empty">
+          <p className="empty__text">아직 볼 게 없어요. 위에 일정을 적어 두면 {NOTIFY_DAYS_BEFORE}일 전부터 어울리는 상품을 골라 드릴게요.</p>
+        </section>
+      ) : null}
+
+      {now.length > 0 && (
+        <section className="alerts__section" aria-labelledby="now-title">
+          <h2 id="now-title" className="section-title">지금 볼 일정</h2>
+          {now.map((a) => (
+            <ScheduleCard
+              key={a.trigger.id}
+              alert={a}
+              onDismiss={() => void onTrigger(a, "dismissed")}
+              onRemove={() => void onTrigger(a, "deleted")}
+              onError={fail}
+            />
+          ))}
+        </section>
+      )}
 
       {(mustBuyActive.length > 0 || waiting.length > 0) && (
         <section className="alerts__section" aria-labelledby="mb-title">
@@ -119,31 +142,9 @@ export function AlertsView() {
         </section>
       )}
 
-      {now.length > 0 && (
-        <section className="alerts__section" aria-labelledby="now-title">
-          <h2 id="now-title" className="section-title">지금 볼 일정 알림</h2>
-          {now.map((a) => (
-            <ScheduleCard
-              key={a.trigger.id}
-              alert={a}
-              onDismiss={() => void onTrigger(a, "dismissed")}
-              onRemove={() => void onTrigger(a, "deleted")}
-            />
-          ))}
-        </section>
-      )}
-
-      <TriggerForm onError={fail} />
-
-      {nothing ? (
-        <section className="card empty">
-          <p className="empty__text">아직 볼 알림이 없어요. 위에 일정을 적어 두면 {NOTIFY_DAYS_BEFORE}일 전부터 어울리는 옷을 골라 드릴게요.</p>
-        </section>
-      ) : null}
-
       {later.length > 0 && (
         <section className="alerts__section" aria-labelledby="later-title">
-          <h2 id="later-title" className="section-title">예정된 알림</h2>
+          <h2 id="later-title" className="section-title">예정된 일정</h2>
           <ul className="line-list">
             {later.map((a) => (
               <li key={a.trigger.id} className="line-list__item">
@@ -155,9 +156,12 @@ export function AlertsView() {
                     {formatKst(a.trigger.notifyOn)}에 알려 드릴게요 · 지금 기준 맞는 상품 {a.items.length}개
                   </p>
                 </div>
-                <button type="button" className="text-btn" onClick={() => void onTrigger(a, "deleted")}>
-                  삭제
-                </button>
+                <span className="line-list__actions">
+                  <DateFix trigger={a.trigger} onError={fail} />
+                  <button type="button" className="text-btn" onClick={() => void onTrigger(a, "deleted")}>
+                    삭제
+                  </button>
+                </span>
               </li>
             ))}
           </ul>
@@ -166,7 +170,7 @@ export function AlertsView() {
 
       {seen.length > 0 && (
         <section className="alerts__section" aria-labelledby="seen-title">
-          <h2 id="seen-title" className="section-title">확인한 알림</h2>
+          <h2 id="seen-title" className="section-title">확인한 일정</h2>
           <ul className="line-list">
             {seen.map((a) => (
               <li key={a.trigger.id} className="line-list__item">
@@ -237,7 +241,17 @@ function MustBuyRow({ alert: a, onDismiss }: { alert: MustBuyAlert; onDismiss: (
   );
 }
 
-function ScheduleCard({ alert: a, onDismiss, onRemove }: { alert: ScheduleAlert; onDismiss: () => void; onRemove: () => void }) {
+function ScheduleCard({
+  alert: a,
+  onDismiss,
+  onRemove,
+  onError,
+}: {
+  alert: ScheduleAlert;
+  onDismiss: () => void;
+  onRemove: () => void;
+  onError: (e: unknown) => void;
+}) {
   return (
     <article className="card sched">
       <div className="sched__head">
@@ -253,6 +267,7 @@ function ScheduleCard({ alert: a, onDismiss, onRemove }: { alert: ScheduleAlert;
           <button type="button" className="btn btn--small btn--primary" onClick={onDismiss}>
             확인
           </button>
+          <DateFix trigger={a.trigger} onError={onError} />
           <button type="button" className="text-btn" onClick={onRemove}>
             일정 삭제
           </button>
@@ -291,28 +306,81 @@ function RecoItem({ rec: { product: p, reasons } }: { rec: Recommendation }) {
   );
 }
 
-/** SCH-1·SCH-2 일정 입력칸과 미리보기. 저장은 서버가 같은 규칙으로 다시 계산한다. */
+/** SCH-5 날짜 고치기: 누르면 날짜 칸이 열리고, 고르면 바로 저장한다. */
+function DateFix({ trigger, onError }: { trigger: ScheduleAlert["trigger"]; onError: (e: unknown) => void }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!open) {
+    return (
+      <button type="button" className="text-btn" onClick={() => setOpen(true)}>
+        날짜 고치기
+      </button>
+    );
+  }
+  return (
+    <span className="date-fix">
+      <input
+        className="date-input"
+        type="date"
+        defaultValue={trigger.date}
+        min={todayKst()}
+        disabled={busy}
+        aria-label={`'${trigger.title}' 날짜`}
+        autoFocus
+        onChange={async (e) => {
+          const v = e.target.value;
+          if (!v || v === trigger.date) return;
+          setBusy(true);
+          try {
+            await setTriggerDate(trigger.id, v);
+            setOpen(false);
+          } catch (err) {
+            onError(err);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+      <button type="button" className="text-btn" onClick={() => setOpen(false)}>
+        닫기
+      </button>
+    </span>
+  );
+}
+
+/**
+ * SCH-1·SCH-2 일정 입력칸. [추가]를 누르면 서버가 문장을 읽어(Haiku, 예비 규칙) 날짜·필요한 상품을 정해 저장하고,
+ * "12월 9일 (수) 결혼식으로 저장했어요"를 보여 준다. 날짜를 못 읽으면 날짜 고르는 칸을 연다.
+ */
 function TriggerForm({ onError }: { onError: (e: unknown) => void }) {
   const [text, setText] = useState("");
   const [date, setDate] = useState("");
+  const [needDate, setNeedDate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  const parsed = useMemo(() => (text.trim() ? parseEvent(text) : null), [text]);
-  const preview = parsed ? previewText(parsed, date || parsed.date) : null;
+  const [saved, setSaved] = useState("");
 
   async function submit() {
     if (busy || !text.trim()) return;
+    if (needDate && !date) {
+      setError("날짜를 골라 주세요.");
+      return;
+    }
     setBusy(true);
     setError("");
+    setSaved("");
     try {
-      await addTrigger(text, date || undefined);
+      const t = await addTrigger(text, needDate ? date : undefined);
+      setSaved(savedText(t.title, t.date));
       setText("");
       setDate("");
+      setNeedDate(false);
     } catch (e) {
-      // 날짜를 못 읽은 경우 등은 입력칸 아래에 그대로 보여 준다
-      if (e instanceof Error) setError(e.message);
-      else onError(e);
+      if (!(e instanceof Error)) return onError(e);
+      if (e.message === NO_DATE_MESSAGE) {
+        setNeedDate(true);
+        setError("날짜를 못 찾았어요. 언제인지 골라 주세요.");
+      } else setError(e.message);
     } finally {
       setBusy(false);
     }
@@ -320,7 +388,7 @@ function TriggerForm({ onError }: { onError: (e: unknown) => void }) {
 
   return (
     <section className="alerts__section" aria-labelledby="form-title">
-      <h2 id="form-title" className="section-title">일정 추가</h2>
+      <h2 id="form-title" className="section-title">어떤 일정이 있나요?</h2>
       <form
         className="card trigger-form"
         onSubmit={(e) => {
@@ -328,7 +396,9 @@ function TriggerForm({ onError }: { onError: (e: unknown) => void }) {
           void submit();
         }}
       >
-        <p className="trigger-form__desc">일정을 적어 두면 {NOTIFY_DAYS_BEFORE}일 전부터 그날 입기 좋은 저장 상품을 골라 드려요.</p>
+        <p className="trigger-form__desc">
+          일정을 적어 두면 {NOTIFY_DAYS_BEFORE}일 전부터 그날 필요한 상품을 저장함에서 골라 드려요.
+        </p>
         <div className="trigger-form__row">
           <input
             className="trigger-form__input"
@@ -336,33 +406,35 @@ function TriggerForm({ onError }: { onError: (e: unknown) => void }) {
             maxLength={100}
             placeholder="예: 다음주 수요일 결혼식"
             aria-label="일정"
-            aria-describedby="trigger-preview"
+            aria-describedby="trigger-status"
             onChange={(e) => {
               setText(e.target.value);
               setError("");
+              setSaved("");
             }}
           />
-          <label className="trigger-form__date">
-            <CalendarIcon size={18} />
-            <input
-              className="date-input"
-              type="date"
-              value={date}
-              aria-label="날짜 직접 고르기(선택)"
-              onChange={(e) => {
-                setDate(e.target.value);
-                setError("");
-              }}
-            />
-          </label>
+          {needDate ? (
+            <label className="trigger-form__date">
+              <CalendarIcon size={18} />
+              <input
+                className="date-input"
+                type="date"
+                value={date}
+                min={todayKst()}
+                aria-label="날짜 고르기"
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setError("");
+                }}
+              />
+            </label>
+          ) : null}
           <button className="btn btn--primary" disabled={busy || !text.trim()}>
-            추가
+            {busy ? "읽는 중…" : "추가"}
           </button>
         </div>
-        <p id="trigger-preview" className="trigger-form__preview" aria-live="polite">
-          {parsed
-            ? (preview ?? "날짜를 못 찾았어요. '다음주 수요일', '12월 20일'처럼 적거나 날짜를 골라 주세요.")
-            : null}
+        <p id="trigger-status" className="trigger-form__preview" aria-live="polite">
+          {busy ? "일정을 읽고 있어요." : saved}
         </p>
         {error ? (
           <p className="trigger-form__error" role="alert">

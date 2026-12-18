@@ -9,7 +9,7 @@ import type { Badge, MustBuyAlert, MustBuyReason, ScheduleAlert, Trigger } from 
 import type { Product } from "@/domain/product";
 import { daysBetweenKst, formatKst, todayKst, toKstYmd } from "./kst";
 import { recommendForEvent } from "./recommend";
-import { findOccasion } from "./schedule";
+import { findOccasion, occasionInterpretation } from "./schedule";
 
 /** MB-3 (a): 할인 종료까지 이 일수 이하. */
 export const MUST_BUY_ENDING_DAYS = 3;
@@ -32,16 +32,17 @@ export function buildScheduleAlerts(
   return triggers
     .filter((t) => t.date >= today)
     .map((t) => {
-      const occasion = findOccasion(t.text);
+      // 저장된 해석(SCH-1)이 없으면(0003 이전 일정) 원문을 규칙으로 읽는다
+      const interpretation = t.interpretation ?? occasionInterpretation(findOccasion(t.text));
       const daysLeft = daysBetweenKst(today, t.date);
       const when = daysLeft === 0 ? "오늘이에요" : `${daysLeft}일 남았어요`;
       return {
         trigger: t,
         daysLeft,
         due: t.notifyOn <= today,
-        occasionLabel: occasion?.label ?? null,
+        occasionLabel: interpretation.occasion,
         headline: `${formatKst(t.date)} ${t.title}까지 ${when}`,
-        items: recommendForEvent(products, { date: t.date, occasion }, now),
+        items: recommendForEvent(products, { date: t.date, interpretation }, now),
       };
     })
     .sort((a, b) => a.trigger.date.localeCompare(b.trigger.date) || a.trigger.createdAt.localeCompare(b.trigger.createdAt));

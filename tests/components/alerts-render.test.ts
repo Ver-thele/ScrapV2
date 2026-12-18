@@ -57,8 +57,8 @@ function render(data: AlertsResponse) {
   );
 }
 
-describe("NOTI-1 알림 화면", () => {
-  it("NOTI-1 순서: 무조건 살 것 → 지금 볼 일정 알림 → 일정 입력칸 → 예정된 알림 → 확인한 알림", () => {
+describe("NOTI-1 뭐 사지? 화면", () => {
+  it("NOTI-1 순서: 일정 입력칸 → 지금 볼 일정 추천 → 무조건 살 것 → 예정된 일정 → 확인한 일정", () => {
     const products = [
       product({ name: "알림 코트" }),
       product({ name: "대기 니트", discount: { isOnSale: false, salePrice: null, endsAt: null, fetchedAt: NOW.toISOString() } }),
@@ -74,7 +74,7 @@ describe("NOTI-1 알림 화면", () => {
       NOW,
     );
     const html = render({ mustBuy, schedule, badge: { alerts: 2, cards: 0 } });
-    const order = ["무조건 살 것</h2>", "지금 볼 일정 알림", "일정 추가", "예정된 알림", "확인한 알림"].map((t) => html.indexOf(t));
+    const order = ["어떤 일정이 있나요?", "지금 볼 일정", "무조건 살 것</h2>", "예정된 일정", "확인한 일정"].map((t) => html.indexOf(t));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // MB-6: 알림 있는 상품이 위, 기다리는 상품은 접어 둔 목록
@@ -85,11 +85,15 @@ describe("NOTI-1 알림 화면", () => {
     expect(html).toContain("12월 9일 (수) 결혼식까지 5일 남았어요");
     expect(html).toContain("다시 보기");
     expect(html).toContain("12월 13일 (일)에 알려 드릴게요");
+    // SCH-5: 지금 볼·예정된 일정에는 [날짜 고치기]
+    expect(html.split("날짜 고치기").length - 1).toBe(2);
+    expect(html).toMatch(/<h1[^>]*>뭐 사지\?<\/h1>/);
+    expect(html).not.toContain("옷을 골라");
   });
 
   it("NOTI-1 아무 알림도 없으면 일정 입력칸과 빈 안내만 보인다", () => {
     const html = render({ mustBuy: { active: [], waiting: [] }, schedule: [], badge: { alerts: 0, cards: 0 } });
-    expect(html).toContain("아직 볼 알림이 없어요");
+    expect(html).toContain("어울리는 상품을 골라 드릴게요");
     expect(html).toContain("예: 다음주 수요일 결혼식");
     expect(html).not.toContain("무조건 살 것</h2>");
   });

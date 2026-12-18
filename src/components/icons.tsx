@@ -37,6 +37,16 @@ export function BellIcon(p: IconProps) {
   );
 }
 
+/** '뭐 사지?' 탭. */
+export function BagIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M5 8h14l-1 12.5H6L5 8Z" />
+      <path d="M9 10V6.5a3 3 0 0 1 6 0V10" />
+    </Svg>
+  );
+}
+
 export function CardsIcon(p: IconProps) {
   return (
     <Svg {...p}>

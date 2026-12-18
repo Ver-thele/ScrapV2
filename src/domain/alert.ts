@@ -4,9 +4,27 @@
  */
 import { z } from "zod";
 import { isYmd } from "@/lib/kst";
-import { ProductSchema } from "./product";
+import { FormalitySchema, MainCategorySchema, ProductSchema } from "./product";
 
 export const YmdSchema = z.string().refine(isYmd, { message: "날짜 형식이 올바르지 않아요 (YYYY-MM-DD)" });
+
+/**
+ * SCH-1 일정 해석(Haiku, 실패하면 규칙). 일정을 저장할 때 한 번 만들어 triggers.interpretation(jsonb)에 둔다.
+ * 추천(SCH-3)은 이 값으로 상품을 고른다. 모두 비어 있으면 결정 대기 상품 전부가 후보.
+ */
+export const TriggerInterpretationSchema = z.object({
+  /** 행사 이름(예: "캠핑", "결혼식"). 화면의 이유 칩·라벨에 쓴다 */
+  occasion: z.string().nullable(),
+  /** 이 일정에 필요한 상품의 분류. sub가 null이면 대분류만 */
+  categories: z.array(z.object({ main: MainCategorySchema, sub: z.string().nullable() })),
+  /** 상품 이름에서 찾을 낱말(예: "텐트", "하객룩") */
+  keywords: z.array(z.string()),
+  /** 옷이면 어울리는 격식(앞쪽일수록 잘 맞음) */
+  formality: z.array(FormalitySchema),
+  /** 옷이면 어울리는 스타일 태그 */
+  styleTags: z.array(z.string()),
+});
+export type TriggerInterpretation = z.infer<typeof TriggerInterpretationSchema>;
 
 /** 일정(triggers 행). */
 export const TriggerSchema = z.object({
@@ -21,6 +39,8 @@ export const TriggerSchema = z.object({
   notifyOn: YmdSchema,
   dismissed: z.boolean(),
   createdAt: z.iso.datetime({ offset: true }),
+  /** SCH-1 해석 결과. 0003 이전에 만든 일정은 없다(null) → 원문 규칙으로 추천 */
+  interpretation: TriggerInterpretationSchema.nullable().optional(),
 });
 export type Trigger = z.infer<typeof TriggerSchema>;
 
@@ -91,8 +111,11 @@ export const DismissRequestSchema = z.object({ key: z.string().min(1).max(200) }
 export const TriggerCreateSchema = z
   .object({ text: z.string().max(200), date: z.string().optional() })
   .strict();
-/** PATCH /api/triggers/:id {dismissed} */
-export const TriggerPatchSchema = z.object({ dismissed: z.boolean() }).strict();
+/** PATCH /api/triggers/:id {dismissed} | {date}(SCH-5 날짜 고치기) */
+export const TriggerPatchSchema = z.union([
+  z.object({ dismissed: z.boolean() }).strict(),
+  z.object({ date: z.string() }).strict(),
+]);
 
 export const TriggerResponseSchema = z.object({ trigger: TriggerSchema });
 export type TriggerResponse = z.infer<typeof TriggerResponseSchema>;

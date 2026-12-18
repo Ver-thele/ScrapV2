@@ -1,8 +1,9 @@
 /**
- * SCH-1 일정 문장 해석(이전 src/modules/b/schedule.ts 이식). "다음주 수요일 결혼식"에서 날짜와 행사를 읽는다.
- * 규칙은 이전과 같고, 날짜 계산만 kst.ts로 바꿨다(SPEC §3): 서버(UTC)·브라우저 어느 시간대에서 돌아도 KST 날짜가 나온다.
- * 미리보기(SCH-2)를 위해 화면에서도 쓴다.
+ * SCH-1 규칙 기반 일정 해석(이전 src/modules/b/schedule.ts 이식). MVP부터 일정은 Haiku가 해석하고(src/server/schedule/interpreter.ts),
+ * 이 규칙은 예비다: 키가 없거나(데모·테스트) 호출이 실패할 때, 그리고 해석 결과가 없는 옛 일정의 추천에 쓴다.
+ * 날짜 계산은 kst.ts(SPEC §3): 서버(UTC)·브라우저 어느 시간대에서 돌아도 KST 날짜가 나온다.
  */
+import type { TriggerInterpretation } from "@/domain/alert";
 import type { Formality } from "@/domain/product";
 import { addDaysKst, formatKst, isYmd, todayKst, weekdayKst } from "./kst";
 
@@ -107,9 +108,29 @@ export function parseEvent(text: string, now: Date = new Date()): ParsedEvent {
   return { date: found?.[0] ?? null, title: title || raw, occasion: findOccasion(raw) };
 }
 
-/** SCH-2 미리보기 문장. 날짜를 못 읽었으면 null. */
-export function previewText(parsed: ParsedEvent, date: string | null = parsed.date): string | null {
-  if (!date || !isYmd(date)) return null;
-  const tail = parsed.occasion ? ` · ${parsed.occasion.label}에 어울리는 옷을 골라 드릴게요` : "";
-  return `${formatKst(date)} · ${parsed.title}${tail}`;
+/** 규칙 행사 → 일정 해석(SCH-1 예비·옛 일정 하위 호환). 행사가 없으면 빈 해석. */
+export function occasionInterpretation(occasion: Occasion | null): TriggerInterpretation {
+  return {
+    occasion: occasion?.label ?? null,
+    categories: [],
+    keywords: [],
+    formality: occasion ? [...occasion.formality] : [],
+    styleTags: occasion ? [...occasion.tags] : [],
+  };
+}
+
+/** SCH-1 날짜를 못 읽었을 때(400). 화면은 이 문장을 보고 날짜 고르는 칸을 연다. */
+export const NO_DATE_MESSAGE = "날짜를 찾지 못했어요. '다음주 수요일', '12월 20일'처럼 적거나 날짜를 골라 주세요.";
+
+/** SCH-2 저장한 뒤 보여 주는 문장: "12월 9일 (수) 결혼식으로 저장했어요". */
+export function savedText(title: string, date: string): string {
+  return `${formatKst(date)} ${title}${eulo(title)} 저장했어요`;
+}
+
+/** 받침이 있으면 "으로", 없거나 ㄹ 받침이면 "로". */
+function eulo(word: string): string {
+  const last = word.trim().charCodeAt(word.trim().length - 1);
+  if (last < 0xac00 || last > 0xd7a3) return "(으)로";
+  const jong = (last - 0xac00) % 28;
+  return jong === 0 || jong === 8 ? "로" : "으로";
 }

@@ -57,8 +57,10 @@ type TriggerRow = {
   notify_on: string;
   dismissed: boolean;
   created_at: string;
+  interpretation: unknown;
 };
-const TRIGGER_COLUMNS = "id, device_id, text, title, event_date, notify_on, dismissed, created_at";
+/** interpretation 칸은 0003_mvp.sql에서 더했다. */
+const TRIGGER_COLUMNS = "id, device_id, text, title, event_date, notify_on, dismissed, created_at, interpretation";
 
 /** DB 행 → 도메인. date 컬럼은 KST 달력 날짜 "YYYY-MM-DD" 그대로 온다. */
 function toTrigger(row: TriggerRow): Trigger {
@@ -70,6 +72,7 @@ function toTrigger(row: TriggerRow): Trigger {
     notifyOn: row.notify_on,
     dismissed: row.dismissed,
     createdAt: new Date(row.created_at).toISOString(),
+    interpretation: row.interpretation ?? null,
   });
 }
 
@@ -402,6 +405,7 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
             title: input.title,
             event_date: input.date,
             notify_on: input.notifyOn,
+            interpretation: input.interpretation ?? null,
             created_at: now.toISOString(),
           })
           .select(TRIGGER_COLUMNS)
@@ -419,6 +423,18 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
           .select(TRIGGER_COLUMNS)
           .maybeSingle<TriggerRow>();
         if (error) fail("triggers.setDismissed", error);
+        return data ? toTrigger(data) : null;
+      },
+      async setDate(deviceId, id, date, notifyOn) {
+        if (!UUID_RE.test(id)) return null;
+        const { data, error } = await db
+          .from("triggers")
+          .update({ event_date: date, notify_on: notifyOn })
+          .eq("device_id", deviceId)
+          .eq("id", id)
+          .select(TRIGGER_COLUMNS)
+          .maybeSingle<TriggerRow>();
+        if (error) fail("triggers.setDate", error);
         return data ? toTrigger(data) : null;
       },
       async remove(deviceId, id) {

@@ -77,7 +77,7 @@ export interface AnalysisLogRepo {
 }
 
 /** 저장할 일정(SCH). 날짜 해석·검사는 서비스가 끝낸 뒤 넘긴다. */
-export type NewTrigger = Pick<Trigger, "text" | "title" | "date" | "notifyOn">;
+export type NewTrigger = Pick<Trigger, "text" | "title" | "date" | "notifyOn" | "interpretation">;
 
 /** 일정(triggers 테이블). */
 export interface TriggerRepo {
@@ -86,6 +86,8 @@ export interface TriggerRepo {
   insert(deviceId: DeviceCode, input: NewTrigger, now?: Date): Promise<Trigger>;
   /** 없거나 다른 기기 것이면 null. */
   setDismissed(deviceId: DeviceCode, id: string, dismissed: boolean): Promise<Trigger | null>;
+  /** SCH-5 날짜 고치기. 없거나 다른 기기 것이면 null. */
+  setDate(deviceId: DeviceCode, id: string, date: string, notifyOn: string): Promise<Trigger | null>;
   /** 지웠으면 true. 없거나 다른 기기 것이면 false. */
   remove(deviceId: DeviceCode, id: string): Promise<boolean>;
 }

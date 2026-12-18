@@ -153,6 +153,15 @@ export function setTriggerDismissed(id: string, dismissed: boolean): Promise<Tri
   );
 }
 
+/** SCH-5 일정 날짜 고치기. */
+export function setTriggerDate(id: string, date: string): Promise<Trigger> {
+  return request(
+    `/api/triggers/${encodeURIComponent(id)}`,
+    { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ date }) },
+    (v) => TriggerResponseSchema.parse(v).trigger,
+  );
+}
+
 /** SCH-4 일정 지우기. */
 export function deleteTrigger(id: string): Promise<void> {
   return request(`/api/triggers/${encodeURIComponent(id)}`, { method: "DELETE" }, (v) => void OkResponseSchema.parse(v));
