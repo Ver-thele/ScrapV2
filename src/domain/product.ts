@@ -135,8 +135,8 @@ export type ExtractedProductInput = z.input<typeof ExtractedProductSchema>;
 // API 형식 (SPEC §9)
 // ─────────────────────────────────────────────────────────────
 
-/** 폴더 = 대분류 또는 mustbuy(S2). */
-export const FolderSchema = z.union([MainCategorySchema, z.literal("mustbuy")]);
+/** 폴더 = 대분류, mustbuy(S2) 또는 all(전체 상품, M9). */
+export const FolderSchema = z.union([MainCategorySchema, z.literal("mustbuy"), z.literal("all")]);
 export type Folder = z.infer<typeof FolderSchema>;
 
 /** SPEC §14 PAGE: 안드로이드 앱이 기기 WebView로 읽어 잘라 보낸 페이지. 쇼핑몰 내용이라 신뢰하지 않는 데이터다. */

@@ -5,9 +5,9 @@ import { StarIcon, TrashIcon } from "./icons";
 
 /**
  * SAV-1·SAV-2 저장함 위 칩 줄(M7). 칩은 링크라 폴더 주소(/saved/<폴더>)와 #p-<id> 강조가 그대로 동작한다.
- * 고른 칩에 aria-current="page".
+ * 고른 칩에 aria-current="page". 메인(/saved)은 current = null이라 고른 칩이 없다.
  */
-export function SavedChips(props: { chips: SavedChip[]; current: Folder | "all" }) {
+export function SavedChips(props: { chips: SavedChip[]; current: Folder | null }) {
   const { chips, current } = props;
   return (
     <nav className="chips chips--folders" aria-label="카테고리">

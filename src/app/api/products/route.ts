@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /** SPEC §6: 분석하는 라우트는 Vercel Hobby 최대. */
 export const maxDuration = 300;
 
-/** SPEC §9 GET /api/products?folder=<대분류 | mustbuy>&sub=<소분류> */
+/** SPEC §9 GET /api/products?folder=<대분류 | mustbuy | all>&sub=<소분류> */
 export async function GET(req: Request) {
   try {
     const deviceId = await getDeviceId();
@@ -22,9 +22,11 @@ export async function GET(req: Request) {
     let products = await getProductService().list(deviceId);
     if (folder?.success) {
       products =
-        folder.data === "mustbuy"
-          ? products.filter((p) => p.mustBuy && p.status === "saved")
-          : products.filter((p) => p.category.main === folder.data);
+        folder.data === "all"
+          ? products
+          : folder.data === "mustbuy"
+            ? products.filter((p) => p.mustBuy && p.status === "saved")
+            : products.filter((p) => p.category.main === folder.data);
       products = sortForFolder(products);
     }
     if (sub) products = products.filter((p) => p.category.sub === sub);

@@ -1117,3 +1117,122 @@
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
 }
+
+/* ── 저장함 메인 폴더 카드(SAV-7 M9) ─────────────────────── */
+.folder-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 22px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.folder-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-card);
+}
+
+.folder-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* 정사각 모자이크: 칸 사이 2px는 바탕색이 비쳐 보이게 */
+.folder-mosaic {
+  display: grid;
+  gap: 2px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--bg);
+}
+
+.folder-mosaic[data-n="1"] {
+  grid-template: 1fr / 1fr;
+}
+
+.folder-mosaic[data-n="2"] {
+  grid-template: 1fr / 1fr 1fr;
+}
+
+.folder-mosaic[data-n="3"],
+.folder-mosaic[data-n="4"] {
+  grid-template: 1fr 1fr / 1fr 1fr;
+}
+
+.folder-mosaic[data-n="3"] > :first-child {
+  grid-row: span 2;
+}
+
+.folder-mosaic__cell {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+  background: var(--thumb);
+}
+
+.folder-mosaic__cell--empty {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.folder-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.folder-card__name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.folder-card__star {
+  display: inline-flex;
+  color: var(--star);
+}
+
+.folder-card__count {
+  color: var(--sub);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.folder-card__count em {
+  color: var(--primary-text);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.folder-card:hover .folder-card__name {
+  color: var(--primary-text);
+}
+
+@media (max-width: 960px) {
+  .folder-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .folder-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 10px;
+  }
+}

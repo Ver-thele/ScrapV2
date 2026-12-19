@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MainCategorySchema, type AddProductResponse, type Folder, type Product } from "@/domain/product";
@@ -7,8 +8,9 @@ import { fetchProducts, restoreProduct } from "@/lib/clientApi";
 import {
   allSaved,
   filterInFolder,
+  folderCards,
   folderHref,
-  MUST_BUY_LABEL,
+  folderLabel,
   savedChips,
   sortForFolder,
   subcategoriesOf,
@@ -16,7 +18,8 @@ import {
 import { UNDO_MS } from "@/lib/trash";
 import { Composer, type ComposerHandle } from "./Composer";
 import { IosShortcutHint } from "./IosShortcutHint";
-import { ArrowDownIcon } from "./icons";
+import { FolderGrid } from "./FolderGrid";
+import { ArrowDownIcon, ChevronLeftIcon } from "./icons";
 import { ProductCard } from "./ProductCard";
 import { SavedChips, TrashLink } from "./SavedChips";
 import { useToast } from "./Toast";
@@ -25,7 +28,7 @@ import { useToast } from "./Toast";
 const HIGHLIGHT_MS = 2400;
 
 /**
- * SPEC §8.1 저장함(/saved = [전체])과 폴더(/saved/[folder], /saved/mustbuy). 위에 칩 줄(SAV-1), 아래 상품 그리드 하나.
+ * SPEC §8.1 저장함 메인(/saved: 칩 줄 + 폴더 카드 그리드, SAV-7)과 폴더(/saved/[folder], /saved/mustbuy, /saved/all: 칩 줄 + 상품 그리드).
  * 하단 입력창으로 바로 담는다(§7.1). 담기에 성공하면 목록을 다시 불러오고 새 카드를 잠깐 강조한다.
  */
 export function SavedView(props: {
@@ -106,12 +109,13 @@ export function SavedView(props: {
 
   const isMustBuyFolder = folder === "mustbuy";
   const inFolder = useMemo(() => {
-    if (!folder) return allSaved(products);
+    if (!folder || folder === "all") return allSaved(products);
     // SAV-2: 무조건 살 것 폴더 = 카테고리 무관, 결정 대기인 별 상품
     if (folder === "mustbuy") return sortForFolder(products.filter((p) => p.deletedAt === null && p.mustBuy && p.status === "saved"));
     return filterInFolder(products, folder, null);
   }, [products, folder]);
   const chips = useMemo(() => savedChips(products), [products]);
+  const cards = useMemo(() => (folder === null ? folderCards(products) : []), [folder, products]);
 
   // SAV-4: 폴더가 비면 저장함으로 돌아간다
   useEffect(() => {
@@ -170,8 +174,12 @@ export function SavedView(props: {
             ? "휴지통에 있던 상품을 다시 꺼냈어요"
             : `'${main}' 폴더에 담았어요`;
       if (notice === "restored") setTrashCount((n) => Math.max(0, n - 1));
-      const visibleHere = folder === null || folder === main;
-      show({ text, action: visibleHere ? undefined : { label: "보러 가기", href: folderHref(main) } });
+      // 메인(폴더 그리드)에서는 카드가 안 보이니 그 폴더의 카드로 가는 링크를 준다
+      const visibleHere = folder === "all" || folder === main;
+      show({
+        text,
+        action: visibleHere ? undefined : { label: "보러 가기", href: `${folderHref(main)}#p-${encodeURIComponent(product.id)}` },
+      });
       if (visibleHere) {
         setSub(null);
         setHighlight(product.id);
@@ -213,22 +221,29 @@ export function SavedView(props: {
   );
   const onMessage = useCallback((text: string) => show({ text, error: true }), [show]);
 
-  const subs = folder && folder !== "mustbuy" ? subcategoriesOf(folder, inFolder) : [];
+  const mainFolder = folder && folder !== "mustbuy" && folder !== "all" ? folder : null;
+  const subs = mainFolder ? subcategoriesOf(mainFolder, inFolder) : [];
   // SAV-4: 소분류 칩
-  const shown = folder && folder !== "mustbuy" && sub ? filterInFolder(products, folder, sub) : inFolder;
+  const shown = mainFolder && sub ? filterInFolder(products, mainFolder, sub) : inFolder;
   const pending = inFolder.filter((p) => p.status === "saved").length;
-  const title = folder === null ? "저장함" : isMustBuyFolder ? MUST_BUY_LABEL : folder;
+  const title = folder === null ? "저장함" : folderLabel(folder);
 
   return (
     <div className="page page--with-composer">
+      {folder !== null ? (
+        <Link className="back-link" href="/saved">
+          <ChevronLeftIcon size={18} />
+          저장함
+        </Link>
+      ) : null}
       <div className="page__head">
         <h1 className="page__title">{title}</h1>
-        {inFolder.length > 0 ? (
+        {folder !== null && inFolder.length > 0 ? (
           <p className="page__count">{isMustBuyFolder ? `${inFolder.length}개` : `결정 대기 ${pending}개`}</p>
         ) : null}
         {demo ? <span className="pill">데모</span> : null}
       </div>
-      {products.length > 0 ? <SavedChips chips={chips} current={folder ?? "all"} /> : null}
+      {products.length > 0 ? <SavedChips chips={chips} current={folder} /> : null}
       {subs.length >= 2 ? (
         <div className="chips chips--sub" role="group" aria-label="소분류">
           <button type="button" className="chip chip--sub" aria-pressed={sub === null} onClick={() => setSub(null)}>
@@ -249,13 +264,17 @@ export function SavedView(props: {
           </div>
         </section>
       ) : null}
-      <div className="product-grid">
-        {shown.map((p) => (
-          <div key={p.id} id={`p-${p.id}`}>
-            <ProductCard product={p} highlight={highlight === p.id} onChanged={onChanged} onDeleted={onDeleted} onMessage={onMessage} />
-          </div>
-        ))}
-      </div>
+      {folder === null ? (
+        cards.length > 0 ? <FolderGrid cards={cards} /> : null
+      ) : (
+        <div className="product-grid">
+          {shown.map((p) => (
+            <div key={p.id} id={`p-${p.id}`}>
+              <ProductCard product={p} highlight={highlight === p.id} onChanged={onChanged} onDeleted={onDeleted} onMessage={onMessage} />
+            </div>
+          ))}
+        </div>
+      )}
       {folder === null ? (
         <>
           <TrashLink count={trashCount} />

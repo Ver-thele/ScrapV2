@@ -50,7 +50,7 @@ export function allSaved(list: readonly Product[]): Product[] {
   return sortForFolder(list.filter((p) => p.deletedAt === null));
 }
 
-export type SavedChip = { folder: Folder | "all"; label: string; count: number; href: string };
+export type SavedChip = { folder: Folder; label: string; count: number; href: string };
 
 /**
  * SAV-1·SAV-2 저장함 위 칩 줄(M7): [전체] → [무조건 살 것](결정 대기 별 상품이 있을 때) → 상품이 있는 대분류(분류표 순서).
@@ -60,9 +60,50 @@ export function savedChips(list: readonly Product[]): SavedChip[] {
   const live = list.filter((p) => p.deletedAt === null);
   const must = mustBuyFolder(live);
   return [
-    { folder: "all", label: "전체", count: live.length, href: "/saved" },
+    { folder: "all", label: "전체", count: live.length, href: folderHref("all") },
     ...(must ? [{ folder: "mustbuy" as const, label: MUST_BUY_LABEL, count: must.count, href: folderHref("mustbuy") }] : []),
     ...folderSummaries(live).map((f) => ({ folder: f.main, label: f.main, count: f.count, href: folderHref(f.main) })),
+  ];
+}
+
+/** SAV-7: 모자이크에 쓰는 상품 수(2×2). */
+export const MOSAIC_MAX = 4;
+
+export type FolderCard = {
+  folder: Folder;
+  label: string;
+  href: string;
+  /** 휴지통을 뺀 전부(끝난 상품 포함). */
+  count: number;
+  /** 결정 대기. */
+  pending: number;
+  /** SAV-4 정렬 앞 MOSAIC_MAX개. */
+  preview: Product[];
+};
+
+/**
+ * SAV-7 메인 폴더 카드(M9): [무조건 살 것](결정 대기 별 상품이 있을 때) → [전체] → 상품이 있는 대분류(분류표 순서).
+ * 휴지통은 빼고, 모자이크는 그 폴더의 SAV-4 정렬 앞 4개. 상품이 없으면 빈 배열.
+ */
+export function folderCards(list: readonly Product[]): FolderCard[] {
+  const live = list.filter((p) => p.deletedAt === null);
+  if (live.length === 0) return [];
+  const card = (folder: Folder, label: string, items: readonly Product[]): FolderCard => {
+    const sorted = sortForFolder(items);
+    return {
+      folder,
+      label,
+      href: folderHref(folder),
+      count: sorted.length,
+      pending: sorted.filter((p) => p.status === "saved").length,
+      preview: sorted.slice(0, MOSAIC_MAX),
+    };
+  };
+  const must = live.filter((p) => p.mustBuy && p.status === "saved");
+  return [
+    ...(must.length > 0 ? [card("mustbuy", MUST_BUY_LABEL, must)] : []),
+    card("all", "전체", live),
+    ...folderSummaries(live).map((f) => card(f.main, f.main, live.filter((p) => p.category.main === f.main))),
   ];
 }
 
@@ -127,13 +168,18 @@ export function folderFromParam(param: string): MainCategory | null {
   return (MAIN_CATEGORIES as readonly string[]).includes(name) ? (name as MainCategory) : null;
 }
 
-/** 경로 조각을 폴더로: "mustbuy"(무조건 살 것) 또는 대분류. 없으면 null. */
+/** 경로 조각을 폴더로: "mustbuy"(무조건 살 것), "all"(전체) 또는 대분류. 없으면 null. */
 export function parseFolder(param: string): Folder | null {
-  return param === "mustbuy" ? "mustbuy" : folderFromParam(param);
+  return param === "mustbuy" || param === "all" ? param : folderFromParam(param);
 }
 
 export function folderHref(folder: Folder): string {
   return `/saved/${encodeURIComponent(folder)}`;
+}
+
+/** 폴더 화면 제목·메타 제목. */
+export function folderLabel(folder: Folder): string {
+  return folder === "mustbuy" ? MUST_BUY_LABEL : folder === "all" ? "전체" : folder;
 }
 
 /** 무조건 살 것 폴더 이름(SAV-2). */

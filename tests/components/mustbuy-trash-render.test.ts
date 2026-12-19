@@ -40,7 +40,7 @@ function card(product: Product) {
     createElement(ProductCard, { product, onChanged: noop, onDeleted: noop, onMessage: noop }),
   );
 }
-function chips(list: Product[], current: "all" | Product["category"]["main"] | "mustbuy" = "all") {
+function chips(list: Product[], current: "all" | Product["category"]["main"] | "mustbuy" | null = "all") {
   return renderToStaticMarkup(createElement(SavedChips, { chips: savedChips(list), current }));
 }
 function trash(count: number) {
@@ -63,7 +63,7 @@ function sheet(product: Product) {
 describe("SAV-1~3 저장함 칩 줄(M7)", () => {
   it("SAV-1 칩은 링크이고 고른 칩에 aria-current, 개수가 붙는다", () => {
     const html = chips([p({ id: "a" }), p({ id: "b", category: { main: "신발", sub: "스니커즈" } })], "상의");
-    expect(html).toContain('href="/saved"');
+    expect(html).toContain('href="/saved/all"');
     expect(html).toContain('href="/saved/%EC%83%81%EC%9D%98"');
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     const current = html.match(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";

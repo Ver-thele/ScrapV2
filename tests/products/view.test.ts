@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Product } from "@/domain/product";
-import { allSaved, discountBadge, discountPercent, folderSummaries, savedChips, sortForFolder, subcategoriesOf } from "@/lib/productView";
+import { allSaved, discountBadge, discountPercent, folderCards, folderHref, folderSummaries, parseFolder, savedChips, sortForFolder, subcategoriesOf } from "@/lib/productView";
 
 const base: Product = {
   id: "p",
@@ -104,7 +104,7 @@ describe("SAV-1 저장함 칩 줄(M7)", () => {
       p({ id: "d", deletedAt: "2026-12-02T00:00:00.000Z" }),
     ];
     expect(savedChips(list).map((c) => [c.folder, c.label, c.count, c.href])).toEqual([
-      ["all", "전체", 3, "/saved"],
+      ["all", "전체", 3, "/saved/all"],
       ["상의", "상의", 2, `/saved/${encodeURIComponent("상의")}`],
       ["하의", "하의", 1, `/saved/${encodeURIComponent("하의")}`],
     ]);
@@ -154,5 +154,66 @@ describe("CARD-1 할인율", () => {
 
   it("CARD-1 1% 미만으로 반올림되면 null", () => {
     expect(discountPercent(sale(40000, 40100))).toBeNull();
+  });
+});
+
+describe("SAV-7 메인 폴더 카드(M9)", () => {
+  const ids = (list: readonly Product[]) => list.map((x) => x.id);
+
+  it("SAV-7 폴더 카드 순서: 무조건 살 것 → 전체 → 대분류(분류표 순서)", () => {
+    const list = [
+      p({ id: "a", category: { main: "신발", sub: "스니커즈" } }),
+      p({ id: "b", mustBuy: true }),
+      p({ id: "c", category: { main: "하의", sub: "데님" } }),
+    ];
+    expect(folderCards(list).map((c) => [c.folder, c.label, c.href])).toEqual([
+      ["mustbuy", "무조건 살 것", "/saved/mustbuy"],
+      ["all", "전체", "/saved/all"],
+      ["상의", "상의", folderHref("상의")],
+      ["하의", "하의", folderHref("하의")],
+      ["신발", "신발", folderHref("신발")],
+    ]);
+  });
+
+  it("SAV-7 개수는 휴지통을 뺀 전부, pending은 결정 대기", () => {
+    const list = [
+      p({ id: "a" }),
+      p({ id: "b", status: "purchased" }),
+      p({ id: "c", status: "dropped" }),
+      p({ id: "d", deletedAt: "2026-12-02T00:00:00.000Z" }),
+    ];
+    const cards = folderCards(list);
+    expect(cards.find((c) => c.folder === "all")).toMatchObject({ count: 3, pending: 1 });
+    expect(cards.find((c) => c.folder === "상의")).toMatchObject({ count: 3, pending: 1 });
+  });
+
+  it("SAV-7 모자이크는 SAV-4 정렬 앞 4개, 휴지통 제외", () => {
+    const list = [
+      p({ id: "old", createdAt: "2026-11-01T00:00:00.000Z" }),
+      p({ id: "done", status: "purchased", createdAt: "2026-12-05T00:00:00.000Z" }),
+      p({ id: "new", createdAt: "2026-12-04T00:00:00.000Z" }),
+      p({ id: "star", mustBuy: true, createdAt: "2026-10-01T00:00:00.000Z" }),
+      p({ id: "mid", createdAt: "2026-11-15T00:00:00.000Z" }),
+      p({ id: "gone", deletedAt: "2026-12-02T00:00:00.000Z", createdAt: "2026-12-06T00:00:00.000Z" }),
+    ];
+    const all = folderCards(list).find((c) => c.folder === "all")!;
+    expect(ids(all.preview)).toEqual(["star", "new", "mid", "old"]);
+    const must = folderCards(list).find((c) => c.folder === "mustbuy")!;
+    expect(must).toMatchObject({ count: 1 });
+    expect(ids(must.preview)).toEqual(["star"]);
+  });
+
+  it("SAV-7 결정 대기 별 상품이 없으면 무조건 살 것 카드가 없다", () => {
+    expect(folderCards([p({ id: "a", mustBuy: true, status: "purchased" })]).map((c) => c.folder)).toEqual(["all", "상의"]);
+  });
+
+  it("SAV-7 빈 목록이면 카드가 없다", () => {
+    expect(folderCards([])).toEqual([]);
+    expect(folderCards([p({ deletedAt: "2026-12-02T00:00:00.000Z" })])).toEqual([]);
+  });
+
+  it("SAV-1 전체 칩과 /saved/all 경로", () => {
+    expect(parseFolder("all")).toBe("all");
+    expect(folderHref("all")).toBe("/saved/all");
   });
 });
