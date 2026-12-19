@@ -1,6 +1,7 @@
 import type { Extractor, PageInput, ScreenshotInput } from "./types";
 import type { ExtractedProduct } from "@/domain/product";
 import { classify } from "./classifier";
+import { sourceOfUrl } from "./source";
 import { makeThumbnail } from "./thumbnail";
 
 /**
@@ -27,14 +28,6 @@ function hash(s: string): number {
     h = Math.imul(h, 16777619);
   }
   return h >>> 0;
-}
-
-function sourceOf(url: string): ExtractedProduct["source"] {
-  const u = url.toLowerCase();
-  if (u.includes("musinsa")) return "musinsa";
-  if (u.includes("29cm")) return "29cm";
-  if (u.includes("wconcept")) return "wconcept";
-  return "other";
 }
 
 const DAY = 86_400_000;
@@ -74,12 +67,12 @@ export function createMockExtractor(now: () => Date = () => new Date(), saveImag
   return {
     async extractFromLink(url: string) {
       new URL(url); // 잘못된 URL이면 예외
-      return build(url, sourceOf(url), url);
+      return build(url, sourceOfUrl(url), url);
     },
     /** SPEC §14 PAGE: 링크와 같은 결과(같은 링크면 같은 상품). 받은 HTML은 보지 않는다. */
     async extractFromPage({ url }: PageInput) {
       new URL(url);
-      return build(url, sourceOf(url), url);
+      return build(url, sourceOfUrl(url), url);
     },
     async extractFromScreenshot(input: ScreenshotInput) {
       const product = build(input.filename + input.data.length, "screenshot", null);

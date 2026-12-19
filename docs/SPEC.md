@@ -1,5 +1,5 @@
 # 스크랩 v2 SPEC (서비스명 Team 2 MVP)
-버전 2.1 · 2026-12-18 · MVP 배포판 + M7 쿨톤 리디자인 (버전 1 · 2026-12-04 Sketch 테스트 배포판에서 개정)
+버전 2.2 · 2026-12-18 · MVP 배포판 + M7 쿨톤 리디자인 + M8 분류표 확장·쿠팡/네이버 출처 (버전 1 · 2026-12-04 Sketch 테스트 배포판에서 개정)
 
 ## 0. 목적과 범위
 - 한 줄: 온라인 쇼핑몰에서 찜한 상품(패션·뷰티·식품·디지털·리빙·취미 등 쇼핑 전반)을 링크·스크린샷·휴대폰 공유하기로 한곳에 모아 AI가 자동 분류하고, "무조건 살 것"·일정·할인 임박을 계기로 살지 말지 정하게 돕는 웹앱(+ 안드로이드 하이브리드 앱). 데스크탑과 모바일 환경 모두를 전제한다.
@@ -46,7 +46,7 @@ devices
 products
   id uuid primary key default gen_random_uuid()
   device_id uuid not null references devices(id) on delete cascade
-  source text not null           -- 'musinsa' | '29cm' | 'wconcept' | 'screenshot' | 'other'
+  source text not null           -- 'musinsa' | '29cm' | 'wconcept' | 'coupang' | 'naver' | 'screenshot' | 'other' (coupang·naver는 M8, 0004)
   url text                       -- 스크린샷이면 null
   name text not null
   brand text
@@ -102,6 +102,9 @@ analysis_log                     -- 분석 횟수 제한
 - 도메인 타입의 정본은 src/domain/product.ts의 zod 스키마. DB 행 ↔ 도메인 변환은 repo 안에서만.
 - 카테고리 분류표: 이전 CATEGORY_TREE(상의·하의·아우터·원피스·신발·가방·액세서리) + MVP에서 더한 뷰티[스킨케어·메이크업·헤어/바디·향수]·식품[신선식품·가공식품·음료/간식·건강식품]·디지털/가전[휴대폰/태블릿·컴퓨터·음향·생활가전]·리빙[가구·주방·생활용품·인테리어]·취미/스포츠[운동·캠핑/아웃도어·도서/문구·게임/취미] + 기타(맨 끝). 정본은 src/domain/product.ts. 기존 상품은 다시 분류하지 않는다.
 - 0003_mvp.sql: products 분류 check 제약을 새 표로 교체, triggers.interpretation jsonb null 추가(일정 해석 결과, §8.5).
+- M8 분류표 확장(쿠팡·네이버 쇼핑 상품): 대분류 언더웨어·홈웨어[속옷·잠옷/홈웨어·양말](원피스 뒤)·반려동물[사료/간식·용품·기타]·유아·출산[기저귀/위생·의류·장난감/용품·기타](취미·스포츠 뒤, 기타 앞). 소분류 신발 샌들/슬리퍼, 디지털·가전 카메라·웨어러블·주방가전(생활가전에서 주방 가전을 나눔), 리빙 침구·욕실/청소. 소분류가 둘 이상인 대분류(언더웨어·홈웨어 제외)는 맨 끝에 '기타'를 둔다: 대분류는 맞는데 소분류가 없으면 '<대분류> > 기타', 어떤 대분류도 안 맞을 때만 '기타 > 기타'.
+  - 분류 기준: 쇼핑몰의 분류가 아니라 사용자가 무엇을 결정하는지(물건의 종류)로 나눈다. 가격·브랜드·할인 같은 속성은 분류에 넣지 않는다. 대분류는 쿠팡·네이버 대분류와 비슷한 이름으로 15개 안팎, 소분류는 3~8개. 이름 바꾸기·삭제 없이 더하기만 한다(DB 값·check 제약·폴더 주소에 이름이 그대로 들어가므로). 배포 뒤 '<대분류> > 기타'에 쌓이는 상품을 보고 나눈다.
+- 0004_taxonomy_sources.sql: products 분류 check 제약을 M8 표로, source check 제약에 coupang·naver를 더해 교체. 0003의 쌍과 0001의 출처를 모두 포함하므로 기존 상품은 그대로 통과한다.
 
 ## 6. 분석기 (이식)
 - ../pulse-team/src/modules/a/extractor/*, classifier.ts와 관련 테스트(tests/a/realExtractor, thumbnail, acceptance의 분석 부분)를 src/server/extractor/로 옮긴다. 동작은 바꾸지 않는다:
@@ -114,7 +117,7 @@ analysis_log                     -- 분석 횟수 제한
   - 썸네일 저장소 = Supabase Storage(§5). 영구 삭제 때 같이 지운다.
   - 분석하는 라우트(/api/products POST, /api/ingest, /share, 할인 새로고침)는 export const maxDuration = 300(Vercel Hobby 최대). 모델 호출 타임아웃 60초, web_fetch 이어 받기 최대 3턴.
   - 분석 횟수 제한: 기기당 하루(KST) 40회, 전체 하루 400회. env(LIMIT_PER_DEVICE, LIMIT_GLOBAL)로 조절. 넘으면 "오늘 분석 횟수를 다 썼어요. 내일 다시 시도해 주세요."
-  - wconcept.co.kr 도메인은 source = 'wconcept'.
+  - wconcept.co.kr 도메인은 source = 'wconcept'. M8: 쿠팡(coupang.com·coupa.ng)은 'coupang', 네이버 쇼핑(EXT-1의 네이버 쇼핑 도메인)은 'naver'. 그 도메인이거나 하위 도메인일 때만 맞고, 기기에서 읽은 페이지(§14 PAGE)는 도착 주소(finalUrl)로 정한다. 도메인 목록은 src/server/extractor/source.ts 하나에 두고 EXT-1 판정과 같이 쓴다.
   - EXT-1 링크로 읽을 수 없는 쇼핑몰(쿠팡: coupang.com·coupa.ng, 네이버 쇼핑: smartstore·brand·shopping·shoppinglive.naver.com과 그 하위 도메인)은 페이지 가져오기·web_fetch를 하지 않고 바로 "<쿠팡|네이버 쇼핑>은 링크로 불러올 수 없어요. 상품 화면을 스크린샷으로 추가해 주세요."라고 알린다. 분석 횟수를 쓰지 않는다. 짧은 주소는 리다이렉트 도착지마다 다시 판정한다. (이유: 쿠팡은 Akamai가 서버 요청을 403으로 막고, 네이버 쇼핑은 robots.txt가 모든 봇을 막는다. 스크린샷 분석은 사이트와 무관하게 된다.)
   - EXT-2 쇼핑 전반을 담는다. 분류표(§5)에 맞게 분류하고, 패션이 아니면 계절·격식·스타일 태그는 비운다. 표 밖이면 규칙 분류기, 그래도 없으면 기타 > 기타.
   - EXT-3 분석 모델은 claude-sonnet-5-5(응답 속도). JSON-LD Product가 있으면 모델에 넘기는 본문 텍스트는 3,000자까지만(없으면 9,000자).
@@ -246,6 +249,7 @@ analysis_log                     -- 분석 횟수 제한
 - M5 '정갈한 편집숍' 리디자인 + 다크 모드 + 저장함 선반 + 안드로이드 다크
 - M6 SPEC·문서, 앱 0.3.0, main 배포, APK 릴리스
 - M7 '쿨톤 쇼핑앱' 리디자인: 블루 토큰·면 구분, 저장함 칩 줄 + 그리드(SAV-1~4), 카드 ⋯ 메뉴(CARD-1·2·4·5·6), 문구 다듬기, 안드로이드 공유 시트
+- M8 분류표 확장(§5) + 출처 coupang·naver(§6) + 0004_taxonomy_sources.sql, 규칙 분류기 보강(반려동물·유아·언더웨어 먼저, 아이스크림·컵라면·캡슐커피 오분류 수정), 분석 프롬프트 '<대분류> > 기타'
 - 스키마를 S0에서 다 만들어 두므로 S1 뒤의 S2·S3·S4는 브랜치를 나눠 동시에 해도 된다(셸·배지 파일만 조심).
 
 ## 13. 하지 않는 것

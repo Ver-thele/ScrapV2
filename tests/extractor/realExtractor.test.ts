@@ -319,7 +319,7 @@ describe("PAGE 기기(안드로이드 앱)에서 읽은 페이지 분석", () =>
     const p = await ex.extractFromPage({ url: "https://link.coupang.com/a/abc", finalUrl: "https://m.coupang.com/vm/products/1", html: HTML });
     expect(fetched).toHaveLength(0);
     expect(p.url).toBe("https://link.coupang.com/a/abc");
-    expect(p.source).toBe("other");
+    expect(p.source).toBe("coupang"); // M8: 도착 주소(finalUrl)로 출처를 정한다
     expect(p.price).toBe(59000);
     expect(llm.calls[0]!.text).toContain("URL: https://m.coupang.com/vm/products/1");
   });

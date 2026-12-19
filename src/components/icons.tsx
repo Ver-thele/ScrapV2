@@ -235,6 +235,31 @@ export function TentIcon(p: IconProps) {
   );
 }
 
+/** M8 반려동물 대분류(사진 없는 상품 자리). */
+export function PawIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="6" cy="10" r="1.8" />
+      <circle cx="10" cy="5.8" r="1.8" />
+      <circle cx="14" cy="5.8" r="1.8" />
+      <circle cx="18" cy="10" r="1.8" />
+      <path d="M12 12c-2.8 0-5 3.2-5 5.4 0 1.6 1.3 2.6 2.8 2.6.9 0 1.5-.4 2.2-.4s1.3.4 2.2.4c1.5 0 2.8-1 2.8-2.6 0-2.2-2.2-5.4-5-5.4Z" />
+    </Svg>
+  );
+}
+
+/** M8 유아·출산 대분류(사진 없는 상품 자리). 젖병. */
+export function BabyBottleIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M10.5 5V3.8a1.5 1.5 0 0 1 3 0V5" />
+      <rect x="8" y="5" width="8" height="2.5" rx="1" />
+      <path d="M9 7.5v11.5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2V7.5" />
+      <path d="M12.5 11.5H15M12.5 14.5H15" />
+    </Svg>
+  );
+}
+
 export function BoxIcon(p: IconProps) {
   return (
     <Svg {...p}>

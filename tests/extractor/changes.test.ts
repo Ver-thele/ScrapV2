@@ -1,9 +1,10 @@
 // SPEC §6 "바꾸는 점" — 이식한 분석기 위에 더한 동작.
 import { describe, expect, it } from "vitest";
 import type { LlmProduct, ProductLlm } from "@/server/extractor/llm";
-import { createClaudeLlm, LLM_MAX_RETRIES, LLM_TIMEOUT_MS, WEB_FETCH_MAX_TURNS } from "@/server/extractor/llm";
+import { createClaudeLlm, EXTRACT_SYSTEM_PROMPT, LLM_MAX_RETRIES, LLM_TIMEOUT_MS, WEB_FETCH_MAX_TURNS } from "@/server/extractor/llm";
 import { createMockExtractor } from "@/server/extractor/mockExtractor";
 import { createRealExtractor } from "@/server/extractor/realExtractor";
+import { sourceOfUrl } from "@/server/extractor/source";
 
 const NOW = new Date("2026-11-30T03:00:00.000Z");
 
@@ -44,6 +45,56 @@ describe("§6 W컨셉", () => {
   it("§6 비슷한 다른 도메인은 wconcept가 아니다", async () => {
     const ex = createRealExtractor({ llm, fetchPage: page, now: () => NOW });
     expect((await ex.extractFromLink("https://notwconcept.co.kr.example.com/p/1")).source).toBe("other");
+  });
+});
+
+describe("§5 M8 분석 프롬프트의 분류표", () => {
+  it("M8 새 대분류·소분류가 프롬프트에 들어간다", () => {
+    expect(EXTRACT_SYSTEM_PROMPT).toContain("반려동물: 사료/간식, 용품, 기타");
+    expect(EXTRACT_SYSTEM_PROMPT).toContain("유아·출산: 기저귀/위생, 의류, 장난감/용품, 기타");
+    expect(EXTRACT_SYSTEM_PROMPT).toContain("언더웨어·홈웨어: 속옷, 잠옷/홈웨어, 양말");
+  });
+  it("M8 대분류는 맞는데 소분류가 없으면 '<대분류> > 기타'를 쓰라고 한다", () => {
+    expect(EXTRACT_SYSTEM_PROMPT).toMatch(/<main> > 기타/);
+  });
+});
+
+describe("§5 M8 출처 쿠팡·네이버", () => {
+  it.each([
+    ["https://www.coupang.com/vp/products/123", "coupang"],
+    ["https://m.coupang.com/vm/products/123", "coupang"],
+    ["https://link.coupang.com/a/abc", "coupang"],
+    ["https://coupa.ng/abc", "coupang"],
+    ["https://smartstore.naver.com/shop/products/1", "naver"],
+    ["https://m.smartstore.naver.com/shop/products/1", "naver"],
+    ["https://brand.naver.com/shop/products/1", "naver"],
+    ["https://shopping.naver.com/window-products/1", "naver"],
+    ["https://shoppinglive.naver.com/lives/1", "naver"],
+    ["https://www.musinsa.com/products/1", "musinsa"],
+    ["https://www.29cm.co.kr/products/1", "29cm"],
+    ["https://blog.naver.com/someone/1", "other"],
+    ["https://notcoupang.com/p/1", "other"],
+  ])("M8 %s → source=%s", (url, source) => {
+    expect(sourceOfUrl(url)).toBe(source);
+  });
+
+  it("M8 잘못된 주소는 other", () => {
+    expect(sourceOfUrl("not a url")).toBe("other");
+  });
+
+  it("M8 안드로이드 앱이 읽은 쿠팡 페이지는 도착 주소로 source=coupang (실제 분석기)", async () => {
+    const ex = createRealExtractor({ llm, now: () => NOW });
+    const p = await ex.extractFromPage({
+      url: "https://link.coupang.com/a/abc",
+      finalUrl: "https://m.coupang.com/vm/products/1",
+      html: "<title>울 코트</title>" + "본문 ".repeat(200),
+    });
+    expect(p.source).toBe("coupang");
+  });
+
+  it("M8 mock 분석기도 같은 규칙으로 출처를 정한다", async () => {
+    const ex = createMockExtractor(() => NOW);
+    expect((await ex.extractFromLink("https://smartstore.naver.com/shop/products/1")).source).toBe("naver");
   });
 });
 

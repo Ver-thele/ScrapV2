@@ -212,7 +212,7 @@ describe("PAGE 안드로이드 앱이 기기에서 읽은 페이지로 담기 (S
     expect(res.status).toBe(201);
     const { product } = AddProductResponseSchema.parse(await res.json());
     expect(product.url).toBe("https://link.coupang.com/a/abc");
-    expect(product.source).toBe("other");
+    expect(product.source).toBe("coupang"); // M8 출처 쿠팡
   });
 
   it("PAGE-3 같은 링크가 휴지통에 있으면 page가 있어도 다시 분석하지 않고 복원", async () => {

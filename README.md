@@ -41,7 +41,7 @@ npm run dev                    # http://localhost:3000
 ## 3. Supabase 연결
 
 1. https://supabase.com → New project. Region은 **Northeast Asia (Seoul)**.
-2. 왼쪽 **SQL Editor** → New query → `supabase/migrations/0001_init.sql` 내용을 통째로 붙여넣고 **Run**. 이어서 `0002_grants.sql`, `0003_mvp.sql`(쇼핑 전반 분류표 + 일정 해석 칸)도 차례로 실행합니다.
+2. 왼쪽 **SQL Editor** → New query → `supabase/migrations/0001_init.sql` 내용을 통째로 붙여넣고 **Run**. 이어서 `0002_grants.sql`, `0003_mvp.sql`(쇼핑 전반 분류표 + 일정 해석 칸), `0004_taxonomy_sources.sql`(분류표 확장 + 쿠팡·네이버 출처)도 차례로 실행합니다.
 3. **Table Editor**에 `devices`, `products`, `triggers`, `alert_dismissals`, `analysis_log`가 생겼는지, **Storage**에 `thumbnails`(Public 아님)가 생겼는지 확인합니다.
 4. **Project Settings → API**(또는 API Keys)에서 Project URL과 service_role(secret) 키를 복사해 `.env.local`에 넣고 `STORE=supabase`로 바꾸면 로컬에서도 Supabase를 씁니다.
 

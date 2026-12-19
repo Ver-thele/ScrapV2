@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { COUPANG_HOSTS, hostMatches, NAVER_SHOPPING_HOSTS } from "./source";
 
 export interface FetchedPage {
   finalUrl: string;
@@ -40,9 +41,9 @@ export class UnsupportedSiteError extends PageFetchError {
  * EXT-1 쿠팡: Akamai가 우리 서버 요청을 403으로 막는다. 네이버 쇼핑: robots.txt가 * 와 ClaudeBot을 Disallow: / 로 막는다.
  * 짧은 주소(naver.me 등)는 열어 본 뒤 리다이렉트 도착지에서 다시 판정한다.
  */
-const UNSUPPORTED_SITES: Array<{ label: string; hosts: string[] }> = [
-  { label: "쿠팡", hosts: ["coupang.com", "coupa.ng"] },
-  { label: "네이버 쇼핑", hosts: ["smartstore.naver.com", "brand.naver.com", "shopping.naver.com", "shoppinglive.naver.com"] },
+const UNSUPPORTED_SITES: Array<{ label: string; hosts: readonly string[] }> = [
+  { label: "쿠팡", hosts: COUPANG_HOSTS },
+  { label: "네이버 쇼핑", hosts: NAVER_SHOPPING_HOSTS },
 ];
 
 /** 링크로 읽을 수 없는 쇼핑몰이면 안내 문장, 아니면 null. */
@@ -53,7 +54,7 @@ export function unsupportedSiteMessage(rawUrl: string): string | null {
   } catch {
     return null;
   }
-  const site = UNSUPPORTED_SITES.find((s) => s.hosts.some((d) => host === d || host.endsWith("." + d)));
+  const site = UNSUPPORTED_SITES.find((s) => hostMatches(host, s.hosts));
   return site ? `${site.label}은 링크로 불러올 수 없어요. 상품 화면을 스크린샷으로 추가해 주세요.` : null;
 }
 

@@ -11,6 +11,7 @@ import { buildContext, jsonLdImage, jsonLdPrice, parsePage } from "./htmlParse";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, type LlmProduct, type ProductLlm } from "./llm";
 import { makeThumbnail, normalizeBox } from "./thumbnail";
 import { BlockedBySiteError, fetchPage, type PageFetcher } from "./pageFetch";
+import { sourceOfUrl } from "./source";
 
 export class ExtractionError extends Error {
   constructor(message: string) {
@@ -36,14 +37,6 @@ export interface RealExtractorDeps {
   /** 스크린샷에서 잘라낸 썸네일(WEBP)을 저장하고 Storage 경로를 돌려준다. 없으면 썸네일을 만들지 않는다 */
   saveImage?: (webp: Uint8Array) => Promise<string>;
   now?: () => Date;
-}
-
-function sourceOf(url: string): ExtractedProduct["source"] {
-  const h = new URL(url).hostname.toLowerCase();
-  if (h.endsWith("musinsa.com")) return "musinsa";
-  if (h.endsWith("29cm.co.kr")) return "29cm";
-  if (h === "wconcept.co.kr" || h.endsWith(".wconcept.co.kr")) return "wconcept";
-  return "other";
 }
 
 /** 한국 시간 기준 그날 끝(23:59:59)을 UTC ISO로. 이미 지났거나 형식이 틀리면 null */
@@ -120,7 +113,7 @@ export function createRealExtractor(deps: RealExtractorDeps): Extractor {
       throw new SiteBlockedError(BLOCKED_HELP);
     }
     try {
-      return toExtracted(llm, { source: sourceOf(url), url, knownPrice: null, fallbackImage: null, now: t });
+      return toExtracted(llm, { source: sourceOfUrl(url), url, knownPrice: null, fallbackImage: null, now: t });
     } catch (e) {
       // 페이지를 못 읽어서 상품 정보가 비어 있는 경우도 "막힘" 안내로 통일
       if (e instanceof ExtractionError && !llm.isProductPage) throw new SiteBlockedError(BLOCKED_HELP);
@@ -151,7 +144,7 @@ export function createRealExtractor(deps: RealExtractorDeps): Extractor {
     const t = now();
     const llm = await deps.llm.extract({ text: buildContext(page, finalUrl), today: todayKst(t) });
     return toExtracted(llm, {
-      source: sourceOf(finalUrl),
+      source: sourceOfUrl(finalUrl),
       url,
       knownPrice: jsonLdPrice(page.jsonLdProduct),
       fallbackImage: absUrl(page.og["og:image"] ?? jsonLdImage(page.jsonLdProduct), finalUrl),
