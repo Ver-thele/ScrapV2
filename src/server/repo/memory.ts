@@ -3,7 +3,6 @@ import type { Trigger } from "@/domain/alert";
 import type { Device } from "@/domain/device";
 import type { Product } from "@/domain/product";
 import {
-  AccountConflictError,
   DuplicateUrlError,
   IMAGE_NAME_RE,
   imageRouteFor,
@@ -24,8 +23,6 @@ export function createMemoryRepo(): Repo {
   const log: { deviceId: string; at: number; ok: boolean }[] = [];
   const triggers = new Map<string, { deviceId: string; trigger: Trigger }>();
   const dismissals = new Map<string, Set<string>>(); // deviceId → alert_key
-  const mergedTo = new Map<string, string>(); // deviceId → 합쳐진 계정 저장함(devices.merged_into)
-  const accounts = new Map<string, string>(); // userId → deviceId
 
   const own = (deviceId: string, id: string): Row | null => {
     const row = products.get(id);
@@ -68,68 +65,6 @@ export function createMemoryRepo(): Repo {
       async get(deviceId) {
         const row = devices.get(deviceId);
         return row ? { ...row } : null;
-      },
-      async mergedInto(deviceId) {
-        return mergedTo.get(deviceId) ?? null;
-      },
-      async merge(deviceId, toDeviceId) {
-        if (deviceId === toDeviceId) return { products: 0, triggers: 0 };
-        // 0004 merge_devices와 같은 순서: 같은 링크는 지우고, 나머지는 옮기고, 썸네일 경로를 바꾼다
-        const targetUrls = new Set<string>();
-        for (const r of products.values()) if (r.deviceId === toDeviceId && r.product.url !== null) targetUrls.add(r.product.url);
-        let moved = 0;
-        for (const [id, row] of [...products.entries()]) {
-          if (row.deviceId !== deviceId) continue;
-          if (row.product.url !== null && targetUrls.has(row.product.url)) {
-            products.delete(id);
-            if (row.imagePath) images.delete(row.imagePath);
-            continue;
-          }
-          row.deviceId = toDeviceId;
-          if (row.imagePath) {
-            const name = row.imagePath.slice(row.imagePath.indexOf("/") + 1);
-            const next = `${toDeviceId}/${name}`;
-            const data = images.get(row.imagePath);
-            if (data) images.set(next, data);
-            images.delete(row.imagePath);
-            row.imagePath = next;
-            row.product.imageUrl = imageRouteFor(next);
-          }
-          moved += 1;
-        }
-        let movedTriggers = 0;
-        for (const row of triggers.values()) {
-          if (row.deviceId !== deviceId) continue;
-          row.deviceId = toDeviceId;
-          movedTriggers += 1;
-        }
-        const from = dismissals.get(deviceId);
-        if (from) {
-          const to = dismissals.get(toDeviceId) ?? new Set<string>();
-          for (const k of from) to.add(k);
-          dismissals.set(toDeviceId, to);
-          dismissals.delete(deviceId);
-        }
-        for (const [id, target] of [...mergedTo.entries()]) if (target === deviceId) mergedTo.set(id, toDeviceId);
-        mergedTo.set(deviceId, toDeviceId);
-        return { products: moved, triggers: movedTriggers };
-      },
-    },
-
-    accounts: {
-      async userOf(deviceId) {
-        for (const [userId, d] of accounts) if (d === deviceId) return userId;
-        return null;
-      },
-      async deviceOf(_deviceId, userId) {
-        return accounts.get(userId) ?? null;
-      },
-      async bind(deviceId, userId) {
-        const existing = accounts.get(userId);
-        if (existing) return existing;
-        for (const [other, d] of accounts) if (d === deviceId && other !== userId) throw new AccountConflictError();
-        accounts.set(userId, deviceId);
-        return deviceId;
       },
     },
 

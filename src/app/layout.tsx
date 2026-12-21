@@ -10,7 +10,6 @@ import "@/styles/saved.css";
 import "@/styles/alerts.css";
 import "@/styles/native.css";
 import "@/styles/onboarding.css";
-import "@/styles/auth.css";
 
 const pretendard = localFont({
   src: "../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2",

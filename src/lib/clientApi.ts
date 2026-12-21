@@ -2,7 +2,6 @@
  * 화면에서 부르는 API(SPEC §9). 응답은 도메인 zod 스키마로 확인한다.
  * 실패하면 서버가 준 한국어 문장을 담은 Error를 던진다.
  */
-import { SignedInResponseSchema, type SignedInResponse } from "@/domain/auth";
 import {
   AlertsResponseSchema,
   TriggerResponseSchema,
@@ -173,37 +172,3 @@ export function fetchCards(): Promise<Product[]> {
   return request("/api/cards", {}, (v) => ProductListResponseSchema.parse(v).products);
 }
 
-// ─────────────────────────────────────────────────────────────
-// §4.1 이메일 계정(선택)
-// ─────────────────────────────────────────────────────────────
-
-const postJson = (body: unknown): RequestInit => ({
-  method: "POST",
-  headers: { "content-type": "application/json" },
-  body: JSON.stringify(body),
-});
-
-/** 가입하고 바로 로그인한다(확인 메일 없음). 성공하면 sid 쿠키가 계정 저장함으로 바뀐다. */
-export function signUp(email: string, password: string): Promise<SignedInResponse> {
-  return request("/api/auth/signup", postJson({ email, password }), (v) => SignedInResponseSchema.parse(v));
-}
-
-/** 로그인. 성공하면 sid 쿠키가 계정 저장함으로 바뀐다. 이 기기에서 합친 상품 수를 돌려준다. */
-export function logIn(email: string, password: string): Promise<SignedInResponse> {
-  return request("/api/auth/login", postJson({ email, password }), (v) => SignedInResponseSchema.parse(v));
-}
-
-/** 비밀번호 재설정 메일을 보낸다. */
-export function requestPasswordReset(email: string): Promise<void> {
-  return request("/api/auth/forgot", postJson({ email }), (v) => void OkResponseSchema.parse(v));
-}
-
-/** 재설정 메일의 링크에서 새 비밀번호로 바꾸고 로그인한다. */
-export function resetPassword(tokenHash: string, password: string): Promise<SignedInResponse> {
-  return request("/api/auth/reset", postJson({ tokenHash, password }), (v) => SignedInResponseSchema.parse(v));
-}
-
-/** 로그아웃: 이 브라우저는 빈 새 저장함을 쓴다. */
-export function logOut(): Promise<void> {
-  return request("/api/auth/logout", { method: "POST" }, (v) => void OkResponseSchema.parse(v));
-}

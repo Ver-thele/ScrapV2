@@ -25,13 +25,6 @@ describe("§8.9 ONB 온보딩", () => {
     expect(shouldShowOnboarding(broken, "/saved")).toBe(false);
   });
 
-  it("ONB-1·ACC-0 시작·로그인 화면에서는 띄우지 않고, 저장함에 들어가면 띄운다", () => {
-    for (const p of ["/", "/login", "/signup", "/forgot-password", "/reset-password"]) {
-      expect(shouldShowOnboarding(memoryStorage(), p)).toBe(false);
-    }
-    expect(shouldShowOnboarding(memoryStorage(), "/saved")).toBe(true);
-  });
-
   it("ONB-1 공유 받는 화면(/share)에서는 띄우지 않는다", () => {
     expect(shouldShowOnboarding(memoryStorage(), "/share")).toBe(false);
     expect(shouldShowOnboarding(memoryStorage(), "/share/abc")).toBe(false);

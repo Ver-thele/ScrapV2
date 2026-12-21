@@ -11,36 +11,6 @@ export interface DeviceRepo {
   ensure(deviceId: DeviceCode, now?: Date): Promise<void>;
   exists(deviceId: DeviceCode): Promise<boolean>;
   get(deviceId: DeviceCode): Promise<Device | null>;
-  /** §4.1 계정 저장함으로 합쳐진 기기면 그 기기 코드. 아니면 null. */
-  mergedInto(deviceId: DeviceCode): Promise<DeviceCode | null>;
-  /**
-   * §4.1 deviceId(옮길 기기)의 상품·일정·확인한 알림을 toDeviceId로 옮기고, deviceId가 toDeviceId를 가리키게 한다.
-   * 같은 링크 상품은 toDeviceId 것을 남긴다. 스크린샷 썸네일 파일도 옮긴다. 분석 횟수 기록은 옮기지 않는다.
-   */
-  merge(deviceId: DeviceCode, toDeviceId: DeviceCode): Promise<MergeResult>;
-}
-
-export type MergeResult = { products: number; triggers: number };
-
-/** §4.1 계정(Supabase Auth 사용자) ↔ 저장함 기기. 이메일·비밀번호는 여기 없다. */
-export interface AccountRepo {
-  /** 이 기기가 어떤 계정의 저장함이면 그 계정 id. */
-  userOf(deviceId: DeviceCode): Promise<string | null>;
-  /** 계정의 저장함 기기. 아직 없으면 null. deviceId는 규칙(첫 인자)을 지키려고 받을 뿐 거르지 않는다. */
-  deviceOf(deviceId: DeviceCode, userId: string): Promise<DeviceCode | null>;
-  /**
-   * 기기를 계정의 저장함으로 묶는다. 계정에 이미 저장함이 있으면 바꾸지 않고 그 기기를 돌려준다(먼저 묶인 쪽이 이긴다).
-   * 이 기기가 다른 계정의 저장함이면 AccountConflictError.
-   */
-  bind(deviceId: DeviceCode, userId: string, now?: Date): Promise<DeviceCode>;
-}
-
-/** 이 기기는 이미 다른 계정의 저장함이다. */
-export class AccountConflictError extends Error {
-  constructor() {
-    super("이 저장함은 이미 다른 계정에 연결돼 있어요.");
-    this.name = "AccountConflictError";
-  }
 }
 
 /** 저장할 상품: 분석 결과에서 카테고리가 정해진 것. */
@@ -131,7 +101,6 @@ export interface AlertDismissalRepo {
 
 export interface Repo {
   devices: DeviceRepo;
-  accounts: AccountRepo;
   products: ProductRepo;
   images: ImageRepo;
   analysis: AnalysisLogRepo;

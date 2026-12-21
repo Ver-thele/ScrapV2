@@ -1,12 +1,11 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { AuthInputError, AuthLimitError } from "@/server/auth/types";
 import { NoDeviceError } from "@/server/currentDevice";
 import { PageFetchError, UnsupportedSiteError } from "@/server/extractor/pageFetch";
 import { ExtractionError, SiteBlockedError } from "@/server/extractor/realExtractor";
 import type { ErrorCode } from "@/domain/product";
 import { LimitExceededError, NeedsPageError, NotFoundError, UserInputError } from "@/server/products/service";
-import { AccountConflictError, RepoError } from "@/server/repo/types";
+import { RepoError } from "@/server/repo/types";
 
 export const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -33,10 +32,6 @@ export function describeError(
   // 짧은 주소(naver.me 등)는 리다이렉트 끝에서야 EXT-1 쇼핑몰로 판정된다
   if (e instanceof SiteBlockedError || e instanceof UnsupportedSiteError) return { status: 422, message: e.message, code: "needs_page" };
   if (e instanceof UserInputError) return { status: 400, message: e.message };
-  // §4.1 계정: 우리가 쓴 문장만 담는다(입력한 이메일·비밀번호는 넣지 않는다)
-  if (e instanceof AuthInputError) return { status: 400, message: e.message };
-  if (e instanceof AuthLimitError) return { status: 429, message: e.message };
-  if (e instanceof AccountConflictError) return { status: 409, message: e.message };
   if (e instanceof NotFoundError) return { status: 404, message: e.message };
   if (e instanceof LimitExceededError) return { status: 429, message: e.message };
   if (e instanceof ExtractionError || e instanceof PageFetchError) {

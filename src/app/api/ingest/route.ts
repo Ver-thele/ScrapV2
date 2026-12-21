@@ -23,10 +23,9 @@ export async function POST(req: Request) {
   try {
     const code = DeviceCodeSchema.safeParse(req.headers.get("x-scrap-code")?.trim());
     if (!code.success) return fail(WRONG_CODE_MESSAGE);
+    const deviceId = code.data;
     const repo = getRepo();
-    if (!(await repo.devices.exists(code.data))) return fail(WRONG_CODE_MESSAGE);
-    // §4.1 로그인하면서 계정 저장함으로 합쳐진 기기의 코드면, 단축어를 다시 설정하지 않아도 계정 저장함에 담는다
-    const deviceId = (await repo.devices.mergedInto(code.data)) ?? code.data;
+    if (!(await repo.devices.exists(deviceId))) return fail(WRONG_CODE_MESSAGE);
     await repo.devices.ensure(deviceId); // last_seen_at 갱신(하루 한 번)
 
     const service = getProductService();
