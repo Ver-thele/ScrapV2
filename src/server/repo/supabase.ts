@@ -5,6 +5,7 @@ import { TriggerSchema, type Trigger } from "@/domain/alert";
 import type { Device } from "@/domain/device";
 import { ProductSchema, type Product } from "@/domain/product";
 import {
+  AccountConflictError,
   DuplicateUrlError,
   IMAGE_NAME_RE,
   imageRouteFor,
@@ -223,6 +224,104 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
           .maybeSingle<DeviceRow>();
         if (error) fail("devices.get", error);
         return data ? toDevice(data) : null;
+      },
+      async mergedInto(deviceId) {
+        const { data, error } = await db
+          .from("devices")
+          .select("merged_into")
+          .eq("id", deviceId)
+          .maybeSingle<{ merged_into: string | null }>();
+        if (error) fail("devices.mergedInto", error);
+        return data?.merged_into ?? null;
+      },
+      async merge(deviceId, toDeviceId) {
+        if (deviceId === toDeviceId) return { products: 0, triggers: 0 };
+
+        // 1) 썸네일을 새 기기 폴더로 먼저 복사한다(복사가 실패하면 DB는 건드리지 않는다).
+        const withImages = await db
+          .from("products")
+          .select("image_path")
+          .eq("device_id", deviceId)
+          .not("image_path", "is", null)
+          .returns<{ image_path: string }[]>();
+        if (withImages.error) fail("devices.merge.images", withImages.error);
+        const moves: { from: string; to: string }[] = [];
+        for (const { image_path: from } of withImages.data ?? []) {
+          if (!isOwnImagePath(deviceId, from)) continue;
+          moves.push({ from, to: `${toDeviceId}/${from.slice(deviceId.length + 1)}` });
+        }
+        const copied: string[] = [];
+        for (const m of moves) {
+          const { error } = await bucket().copy(m.from, m.to);
+          if (error) {
+            if (copied.length) await bucket().remove(copied);
+            fail("devices.merge.copy", { code: "storage", message: error.message });
+          }
+          copied.push(m.to);
+        }
+
+        // 2) 상품·일정·확인한 알림을 한 트랜잭션으로 옮긴다(0004 merge_devices).
+        const { data, error } = await db.rpc("merge_devices", { p_from: deviceId, p_to: toDeviceId });
+        if (error) {
+          if (copied.length) await bucket().remove(copied);
+          fail("devices.merge", error);
+        }
+        const result = (data ?? {}) as { products?: number; triggers?: number; dropped_image_paths?: string[] };
+
+        // 3) 옛 파일을 지운다. 같은 링크라 지워진 상품의 복사본도 지운다. 실패해도 저장함은 이미 옮겨졌다.
+        const dropped = new Set(result.dropped_image_paths ?? []);
+        const stale = [
+          ...moves.map((m) => m.from),
+          ...moves.filter((m) => dropped.has(m.from)).map((m) => m.to),
+        ];
+        if (stale.length) {
+          const removed = await bucket().remove(stale);
+          if (removed.error) console.error(`[repo] devices.merge.cleanup 실패 ${maskUuid(removed.error.message)}`);
+        }
+        return { products: result.products ?? 0, triggers: result.triggers ?? 0 };
+      },
+    },
+
+    accounts: {
+      async userOf(deviceId) {
+        const { data, error } = await db
+          .from("accounts")
+          .select("user_id")
+          .eq("device_id", deviceId)
+          .maybeSingle<{ user_id: string }>();
+        if (error) fail("accounts.userOf", error);
+        return data?.user_id ?? null;
+      },
+      async deviceOf(_deviceId, userId) {
+        if (!UUID_RE.test(userId)) return null;
+        const { data, error } = await db
+          .from("accounts")
+          .select("device_id")
+          .eq("user_id", userId)
+          .maybeSingle<{ device_id: string }>();
+        if (error) fail("accounts.deviceOf", error);
+        return data?.device_id ?? null;
+      },
+      async bind(deviceId, userId, now = new Date()) {
+        const inserted = await db
+          .from("accounts")
+          .upsert(
+            { user_id: userId, device_id: deviceId, created_at: now.toISOString() },
+            { onConflict: "user_id", ignoreDuplicates: true },
+          );
+        if (inserted.error) {
+          // device_id unique: 이 기기는 이미 다른 계정의 저장함
+          if (inserted.error.code === "23505") throw new AccountConflictError();
+          fail("accounts.bind", inserted.error);
+        }
+        const { data, error } = await db
+          .from("accounts")
+          .select("device_id")
+          .eq("user_id", userId)
+          .maybeSingle<{ device_id: string }>();
+        if (error) fail("accounts.bind.read", error);
+        if (!data) fail("accounts.bind.read", { code: "missing", message: "계정 행이 없어요" });
+        return data.device_id;
       },
     },
 
