@@ -179,6 +179,14 @@
   margin: 20px 0 0;
 }
 
+/* SAV-8 저장함 메인 아래 할인 기간 안내 */
+.discount-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .trash-row {
   display: inline-flex;
   align-items: center;
@@ -807,6 +815,15 @@
   margin-left: auto;
   color: var(--muted);
   font-size: 14px;
+}
+
+/* SAV-8 ⋯ 메뉴 '할인 종료일' 밑 안내 */
+.sheet__note {
+  margin: -6px 0 8px;
+  padding: 0 8px 0 40px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .sheet__edit {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Product } from "@/domain/product";
 import { todayKst, toKstYmd } from "@/lib/kst";
 import { discountBadge } from "@/lib/productView";
+import { DiscountNote } from "./DiscountNote";
 import { CalendarIcon, ExternalIcon, RefreshIcon, TrashIcon } from "./icons";
 
 export type CardBusy = null | "status" | "refresh" | "end" | "delete" | "star";
@@ -96,6 +97,7 @@ export function ProductMenuSheet(props: {
                 <span>할인 종료일</span>
                 <span className="sheet__value">{endYmd ? shortDate(endYmd) : "모름"}</span>
               </button>
+              <DiscountNote className="sheet__note" />
               {editing ? (
                 <div className="sheet__edit">
                   <label className="visually-hidden" htmlFor={`ends-${p.id}`}>
