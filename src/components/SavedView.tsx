@@ -17,6 +17,7 @@ import {
 } from "@/lib/productView";
 import { UNDO_MS } from "@/lib/trash";
 import { Composer, type ComposerHandle } from "./Composer";
+import { DiscountNote } from "./DiscountNote";
 import { IosShortcutHint } from "./IosShortcutHint";
 import { FolderGrid } from "./FolderGrid";
 import { ArrowDownIcon, ChevronLeftIcon } from "./icons";
@@ -278,6 +279,7 @@ export function SavedView(props: {
       {folder === null ? (
         <>
           <TrashLink count={trashCount} />
+          {products.length > 0 ? <DiscountNote /> : null}
           {props.iosShortcutUrl ? <IosShortcutHint shortcutUrl={props.iosShortcutUrl} /> : null}
         </>
       ) : null}
