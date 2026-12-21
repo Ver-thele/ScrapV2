@@ -28,9 +28,13 @@ export function openOnboarding(): void {
   window.dispatchEvent(new Event(ONBOARDING_OPEN_EVENT));
 }
 
-/** 처음 열 때 띄울지. 공유 받는 화면(/share)은 담기 흐름이라 띄우지 않는다. */
+/** §4.1 시작 화면·로그인 화면. 온보딩은 저장함에 들어간 뒤에 띄운다. */
+const AUTH_PATHS = ["/", "/login", "/signup", "/forgot-password", "/reset-password"];
+
+/** 처음 열 때 띄울지. 공유 받는 화면(/share)은 담기 흐름이라, 시작·로그인 화면(§4.1)은 들어가기 전이라 띄우지 않는다. */
 export function shouldShowOnboarding(storage: Storage | null, pathname: string): boolean {
   if (pathname === "/share" || pathname.startsWith("/share/")) return false;
+  if (AUTH_PATHS.includes(pathname)) return false;
   return !hasSeenOnboarding(storage);
 }
 

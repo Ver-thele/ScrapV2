@@ -13,17 +13,24 @@ const TTL_MS = 60_000;
 /** iCloud 단축어 링크만 받는다(엉뚱한 주소로 사용자를 보내지 않게). */
 const ICLOUD_SHORTCUT_RE = /^https:\/\/www\.icloud\.com\/shortcuts\/[0-9a-f]{32}\/?$/i;
 
-let cache: { value: string | undefined; at: number } | null = null;
+/** DB에서 읽은 값만 1분 기억한다. env 대체값은 매번 새로 읽는다(테스트·배포 설정이 바로 반영되게). */
+let cache: { dbValue: string | null; at: number; key: string } | null = null;
 
 export async function getIosShortcutUrl(now = Date.now()): Promise<string | undefined> {
   const env = getEnv();
-  let value = env.NEXT_PUBLIC_IOS_SHORTCUT_URL;
-  // DB를 안 쓰면 env만 읽으면 되므로 기억해 두지 않는다(env가 바뀌면 바로 따른다).
-  if (!(env.STORE === "supabase" && env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY)) return value;
-  if (cache && now - cache.at < TTL_MS) return cache.value;
+  const fallback = env.NEXT_PUBLIC_IOS_SHORTCUT_URL;
+  if (env.STORE !== "supabase" || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return fallback;
 
+  const key = env.SUPABASE_URL;
+  if (!cache || cache.key !== key || now - cache.at >= TTL_MS) {
+    cache = { dbValue: await readShortcutUrl(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY), at: now, key };
+  }
+  return cache.dbValue ?? fallback;
+}
+
+async function readShortcutUrl(url: string, serviceRoleKey: string): Promise<string | null> {
   try {
-    const db = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    const db = createClient(url, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
     const { data, error } = await db
@@ -31,12 +38,14 @@ export async function getIosShortcutUrl(now = Date.now()): Promise<string | unde
       .select("value")
       .eq("key", SHORTCUT_KEY)
       .maybeSingle<{ value: string }>();
-    if (error) console.error(`[appSettings] 읽기 실패: ${error.code}`);
-    else if (data && ICLOUD_SHORTCUT_RE.test(data.value.trim())) value = data.value.trim();
+    if (error) {
+      console.error(`[appSettings] 읽기 실패: ${error.code}`);
+      return null;
+    }
+    const value = data?.value.trim();
+    return value && ICLOUD_SHORTCUT_RE.test(value) ? value : null;
   } catch (e) {
     console.error(`[appSettings] 읽기 실패: ${e instanceof Error ? e.name : "unknown"}`);
+    return null;
   }
-
-  cache = { value, at: now };
-  return value;
 }

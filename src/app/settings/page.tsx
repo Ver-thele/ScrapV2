@@ -3,19 +3,21 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { CopyButton } from "@/components/CopyButton";
 import { ReplayOnboardingButton } from "@/components/Onboarding";
+import { LogoutButton } from "@/components/AuthForms";
 import { ScreenshotWatchCard } from "@/components/ScreenshotWatchCard";
 import { APP_NAME } from "@/lib/brand";
 import { isAndroidAppUserAgent } from "@/lib/nativeApp";
 import { getEnv } from "@/lib/env";
 import { TRASH_DAYS } from "@/lib/trash";
 import { getIosShortcutUrl } from "@/server/appSettings";
+import { getAccountService } from "@/server/auth";
 import { getDeviceId } from "@/server/currentDevice";
 
 export const metadata: Metadata = { title: `설정 · ${APP_NAME}` };
 export const dynamic = "force-dynamic";
 
 /**
- * SPEC §8.8 SET-1 설정: (앱 안) 스크린샷 자동 담기, 아이폰 단축어 카드(§7.3), 안드로이드 앱 받기(§14)·설치 안내(§7.2),
+ * SPEC §8.8 SET-1 설정: 계정(§4.1, 선택), (앱 안) 스크린샷 자동 담기, 아이폰 단축어 카드(§7.3), 안드로이드 앱 받기(§14)·설치 안내(§7.2),
  * 사용법 다시 보기(ONB), 휴지통 바로가기. 기기 코드는 단축어 카드의 [코드 복사]에만 있다(글자로 보여 주지 않는다, SPEC §4).
  * 안드로이드 앱 안(UA ScrapAndroid/)이면 설치 안내 대신 스크린샷 자동 담기 카드(SHOT-5)를 보여 준다.
  */
@@ -25,10 +27,42 @@ export default async function SettingsPage() {
   const shortcutUrl = await getIosShortcutUrl();
   const apkUrl = env.NEXT_PUBLIC_ANDROID_APK_URL;
   const inApp = isAndroidAppUserAgent((await headers()).get("user-agent"));
+  const account = await getAccountService().status(code);
 
   return (
     <div className="page">
       <h1 className="page__title">설정</h1>
+
+      <section className="card" aria-labelledby="account-title">
+        <h2 id="account-title" className="card__title">
+          계정
+        </h2>
+        {account.signedIn ? (
+          <>
+            <p className="card__desc">로그인했어요. 다른 기기에서도 이 계정으로 로그인하면 같은 저장함을 써요.</p>
+            {account.email ? <p className="account-email">{account.email}</p> : null}
+            <div className="card__actions">
+              <LogoutButton />
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="card__desc">
+              {account.mergedAway
+                ? "이 기기에서 쓰던 저장함은 계정으로 옮겨졌어요. 로그인하면 다시 보여요."
+                : "로그인하지 않아도 쓸 수 있어요. 로그인하면 휴대폰과 컴퓨터에서 같은 저장함을 쓰고, 이 기기에 담아 둔 상품은 계정 저장함으로 합쳐져요."}
+            </p>
+            <div className="card__actions">
+              <Link className="btn btn--primary" href="/login">
+                로그인
+              </Link>
+              <Link className="btn" href="/signup">
+                회원가입
+              </Link>
+            </div>
+          </>
+        )}
+      </section>
 
       {inApp ? <ScreenshotWatchCard /> : null}
 
