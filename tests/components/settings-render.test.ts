@@ -130,3 +130,26 @@ describe("§14 설정 화면: 안드로이드 앱 안과 웹", () => {
     expect(html).toContain('href="https://example.com/scrap.apk"');
   });
 });
+
+describe("§4.1 ACC-7 설정 화면의 계정 카드", () => {
+  it("ACC-7 로그인 전: 선택이라는 안내와 로그인·회원가입 버튼", async () => {
+    const html = await settingsHtml();
+    const card = html.slice(html.indexOf('id="account-title"'), html.indexOf("</section>", html.indexOf('id="account-title"')));
+    expect(card).toContain("로그인하지 않아도 쓸 수 있어요");
+    expect(card).toContain('href="/login"');
+    expect(card).toContain('href="/signup"');
+    expect(card).not.toContain("로그아웃");
+  });
+
+  it("ACC-7 로그인 뒤: 이메일과 로그아웃 버튼", async () => {
+    const { getAccountService } = await import("@/server/auth");
+    const email = `me-${Date.now()}@example.com`;
+    await getAccountService().signUp(CODE, { email, password: "correct-horse-9" });
+
+    const html = await settingsHtml();
+    const card = html.slice(html.indexOf('id="account-title"'), html.indexOf("</section>", html.indexOf('id="account-title"')));
+    expect(card).toContain(email);
+    expect(card).toContain("로그아웃");
+    expect(card).not.toContain('href="/signup"');
+  });
+});
