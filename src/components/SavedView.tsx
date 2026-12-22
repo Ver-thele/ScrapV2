@@ -278,7 +278,7 @@ export function SavedView(props: {
       {folder === null ? (
         <>
           <TrashLink count={trashCount} />
-          {props.iosShortcutUrl ? <IosShortcutHint shortcutUrl={props.iosShortcutUrl} /> : null}
+          {props.iosShortcutUrl ? <IosShortcutHint /> : null}
         </>
       ) : null}
 

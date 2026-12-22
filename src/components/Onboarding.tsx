@@ -9,6 +9,7 @@ import {
   shouldShowOnboarding,
   type OnboardingSlide,
 } from "@/lib/onboarding";
+import { initialSearch } from "@/lib/installGuide";
 import { ANDROID_APP_UA_TOKEN } from "@/lib/nativeApp";
 import { Wordmark } from "./Wordmark";
 
@@ -32,7 +33,8 @@ export function Onboarding() {
 
   useEffect(() => {
     setApp(navigator.userAgent.includes(ANDROID_APP_UA_TOKEN));
-    if (shouldShowOnboarding(safeStorage(), pathname)) setOpen(true);
+    // 설치 안내 링크(?install=)로 열었으면 띄우지 않는다. Provider가 주소에서 지워도 처음 값(initialSearch)을 본다.
+    if (shouldShowOnboarding(safeStorage(), pathname, initialSearch())) setOpen(true);
     const reopen = () => {
       setIndex(0);
       setOpen(true);
