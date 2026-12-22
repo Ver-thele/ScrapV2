@@ -36,6 +36,7 @@ const sheet = (product: Product) =>
       onClose: noop,
       onRefresh: noop,
       onSaveEnd: noop,
+      onSaveLink: noop,
       onDelete: noop,
     }),
   );

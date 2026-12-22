@@ -289,3 +289,24 @@ export function ExternalIcon(p: IconProps) {
     </Svg>
   );
 }
+
+/** 사용법(GUIDE-1). 원 안의 물음표. */
+export function HelpIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8" />
+      <path d="M12 17h.01" />
+    </Svg>
+  );
+}
+
+/** 링크 넣기·바꾸기(CARD-7). 이어진 사슬 고리. */
+export function LinkIcon(p: IconProps) {
+  return (
+    <Svg {...p}>
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+      <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+    </Svg>
+  );
+}

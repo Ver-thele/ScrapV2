@@ -152,8 +152,11 @@ export default async function SettingsPage() {
         <h2 id="guide-title" className="card__title">
           사용법
         </h2>
-        <p className="card__desc">처음 열었을 때 본 안내를 다시 볼 수 있어요.</p>
+        <p className="card__desc">기능별 사용법을 자세히 보거나, 처음 열었을 때 본 안내를 다시 볼 수 있어요.</p>
         <div className="card__actions">
+          <Link className="btn" href="/guide">
+            사용법 보기
+          </Link>
           <ReplayOnboardingButton />
         </div>
       </section>

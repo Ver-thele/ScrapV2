@@ -348,15 +348,26 @@
 }
 
 .product__body {
+  position: relative;
   padding: 8px 2px 2px;
 }
 
-.product__brand-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
+/* CARD-1: 브랜드·이름·가격 묶음. 링크 상품이면 <a>라서 누르면 쇼핑몰이 새 탭으로 열린다 */
+.product__info {
+  display: block;
+  border-radius: var(--radius-btn);
+}
+
+.product__info .product__brand {
+  display: block;
   min-height: 24px;
+  line-height: 24px;
+  padding-right: 28px; /* 겹쳐 놓은 ⋯ 버튼 자리 */
+}
+
+a.product__info:hover .product__name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .product__brand {
@@ -372,13 +383,13 @@
 
 /* ⋯ 메뉴 버튼: 보이는 크기는 작게, 터치 영역은 44px */
 .product__more {
-  position: relative;
-  flex: none;
+  position: absolute;
+  top: 8px;
+  right: -2px;
   display: grid;
   place-items: center;
   width: 28px;
   height: 24px;
-  margin-right: -4px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-btn);

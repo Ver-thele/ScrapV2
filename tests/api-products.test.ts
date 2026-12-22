@@ -149,6 +149,24 @@ describe("§9 /api/products", () => {
     expect((await res.json()).error).toBe("링크로 담은 상품만 할인을 다시 확인할 수 있어요");
   });
 
+  it("CARD-7 PATCH {url} 스크린샷 상품에 링크를 넣으면 200, 출처가 주소를 따른다. 이상한 주소는 400", async () => {
+    const { list, one } = await routes();
+    const fd = new FormData();
+    fd.append("file", new File([png], "shot.png", { type: "image/png" }));
+    const { product } = await (await list.POST(new Request("http://localhost/api/products", { method: "POST", body: fd }))).json();
+    const ok = await one.PATCH(jsonReq("PATCH", { url: "https://www.wconcept.co.kr/Product/1" }), ctx(product.id));
+    expect(ok.status).toBe(200);
+    expect(ProductResponseSchema.parse(await ok.json()).product).toMatchObject({
+      url: "https://www.wconcept.co.kr/Product/1",
+      source: "wconcept",
+    });
+    const bad = await one.PATCH(jsonReq("PATCH", { url: "그냥 글자" }), ctx(product.id));
+    expect(bad.status).toBe(400);
+    expect(typeof (await bad.json()).error).toBe("string");
+    cookieValue = randomUUID();
+    expect((await one.PATCH(jsonReq("PATCH", { url: "https://www.musinsa.com/products/2" }), ctx(product.id))).status).toBe(404);
+  });
+
   it("§9 PATCH 알 수 없는 본문은 400", async () => {
     const { one } = await routes();
     const { body } = await addLink();

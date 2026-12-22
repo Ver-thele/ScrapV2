@@ -1,0 +1,123 @@
+/* §8.11 GUIDE 사용법 화면과 들어가는 길. 토큰 변수만 쓴다. */
+
+/* ── GUIDE-1 들어가는 길 ─────────────────────────────── */
+/* 휴대폰 화면 오른쪽 위 ? 버튼. 데스크톱은 사이드바 메뉴가 있어 숨긴다 */
+.help-link {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .main {
+    position: relative;
+  }
+
+  .help-link {
+    position: absolute;
+    z-index: 5;
+    top: 6px;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: var(--touch);
+    height: var(--touch);
+    border-radius: var(--radius-chip);
+    color: var(--sub);
+  }
+
+  .help-link:hover,
+  .help-link:active {
+    color: var(--text);
+  }
+
+  /* 시작·로그인 화면(§4.1)은 내비처럼 숨긴다 */
+  .shell:has(.start) .help-link {
+    display: none;
+  }
+
+  /* 탭바는 4칸 그대로(사용법은 ? 버튼으로) */
+  .nav__item--desktop {
+    display: none;
+  }
+}
+
+/* ── GUIDE-2 단계 목록 ───────────────────────────────── */
+.guide {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guide__step {
+  display: flex;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  scroll-margin-top: 16px;
+}
+
+.guide__num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-chip);
+  background: var(--primary-weak);
+  color: var(--primary-text);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.guide__content {
+  min-width: 0;
+}
+
+.guide__title {
+  margin: 3px 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.guide__body {
+  margin: 0;
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.guide__items {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.guide__items strong {
+  margin-right: 4px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.guide__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  margin-top: 4px;
+  color: var(--primary-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.guide__replay {
+  margin-top: 12px;
+}
