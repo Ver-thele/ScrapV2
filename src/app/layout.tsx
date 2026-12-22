@@ -14,6 +14,7 @@ import "@/styles/saved.css";
 import "@/styles/alerts.css";
 import "@/styles/native.css";
 import "@/styles/onboarding.css";
+import "@/styles/auth.css";
 import "@/styles/install.css";
 
 const pretendard = localFont({

@@ -162,11 +162,11 @@ export function stepsFor(platform: InstallPlatform, chrome = false): readonly In
   return platform === "android" ? ANDROID_STEPS : IOS_STEPS;
 }
 
-/** INS-6 첫 장의 저장함 분리 안내. MVP에는 이어 쓰기가 없어서 기기(브라우저·앱)마다 저장함이 따로다. */
+/** INS-6 첫 장의 저장함 안내. 게스트는 기기(브라우저·앱)마다 저장함이 따로고, 같은 계정으로 로그인하면 합쳐진다(§4.1). */
 export function storageNote(platform: InstallPlatform, phone: boolean): string | null {
-  if (!phone) return "휴대폰에는 새 저장함이 생겨요. PC 저장함과 따로예요.";
+  if (!phone) return "휴대폰에는 새 저장함이 생겨요. 같은 계정으로 로그인하면 PC와 같은 저장함을 써요.";
   // 아이폰 단축어는 지금 이 사파리의 기기 코드로 보낸다(같은 저장함)
-  return platform === "android" ? "앱에는 새 저장함이 생겨요. 브라우저 저장함과 따로예요." : null;
+  return platform === "android" ? "앱에는 새 저장함이 생겨요. 같은 계정으로 로그인하면 같은 저장함을 써요." : null;
 }
 
 export const INSTALL_PARAM = "install";

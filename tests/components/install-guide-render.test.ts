@@ -81,8 +81,8 @@ describe("§8.10 INS 설치 안내 모달", () => {
   });
 
   it("INS-6 첫 장에 저장함 분리 안내", () => {
-    expect(render()).toContain("PC 저장함과 따로");
-    expect(render({ platform: "ios" })).toContain("PC 저장함과 따로");
+    expect(render()).toContain("같은 계정으로 로그인하면");
+    expect(render({ platform: "ios" })).toContain("같은 계정으로 로그인하면");
   });
 
   it("INS-7 안드로이드 첫 장에 '크롬에서 앱 설치' 링크, 누르면 크롬 3단계", () => {

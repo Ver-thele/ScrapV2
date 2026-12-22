@@ -34,10 +34,10 @@ describe("§8.10 INS 휴대폰 설치 안내: 단계 데이터", () => {
     expect(text).toContain("삼성 인터넷");
   });
 
-  it("INS-6 저장함 분리 안내: PC에서는 휴대폰 저장함이 따로, 휴대폰 안드로이드는 앱 저장함이 따로, 아이폰 휴대폰은 없음", () => {
-    expect(storageNote("android", false)).toContain("PC 저장함과 따로");
-    expect(storageNote("ios", false)).toContain("PC 저장함과 따로");
-    expect(storageNote("android", true)).toContain("따로");
+  it("INS-6 저장함 안내: 새 저장함이 생기고 같은 계정으로 로그인하면 합쳐진다. 아이폰 휴대폰은 없음", () => {
+    expect(storageNote("android", false)).toContain("같은 계정으로 로그인하면 PC와 같은 저장함");
+    expect(storageNote("ios", false)).toContain("같은 계정으로 로그인하면 PC와 같은 저장함");
+    expect(storageNote("android", true)).toContain("앱에는 새 저장함");
     expect(storageNote("ios", true)).toBeNull();
   });
 });
