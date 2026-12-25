@@ -280,7 +280,7 @@ export function SavedView(props: {
         <>
           <TrashLink count={trashCount} />
           {products.length > 0 ? <DiscountNote /> : null}
-          {props.iosShortcutUrl ? <IosShortcutHint shortcutUrl={props.iosShortcutUrl} /> : null}
+          {props.iosShortcutUrl ? <IosShortcutHint /> : null}
         </>
       ) : null}
 

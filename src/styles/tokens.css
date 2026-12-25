@@ -37,6 +37,10 @@
   --shadow-raised: 0 4px 16px rgba(0, 20, 60, 0.08);
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--primary-strong);
 
+  /* QR(INS-5): 카메라가 읽도록 다크 모드에서도 밝은 바탕에 어두운 점. 다크 블록에서 덮어쓰지 않는다 */
+  --qr-fg: #191f28;
+  --qr-bg: #ffffff;
+
   /* 폰트 */
   --font-sans: var(--font-pretendard), "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
     "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;

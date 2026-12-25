@@ -1,0 +1,313 @@
+/* SPEC §8.10 INS 휴대폰 설치 안내: 사이드바 카드 + 단계 모달. 색·모양은 토큰만 쓴다. */
+
+/* ── 사이드바 카드(데스크톱만) ─────────────────────────────── */
+.nav-install {
+  margin-top: auto;
+  padding: 14px 12px 12px;
+  border-radius: var(--radius-card);
+  background: var(--bg);
+}
+
+.nav-install__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.nav-install__desc {
+  margin: 4px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--sub);
+  word-break: keep-all;
+}
+
+.nav-install__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.nav-install__btn {
+  min-height: var(--touch);
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.nav-install__btn:hover {
+  color: var(--primary-text);
+}
+
+.nav-install__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+@media (max-width: 640px) {
+  .nav-install {
+    display: none;
+  }
+}
+
+/* ── 단계 모달 ─────────────────────────────────────────── */
+.install {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--text) 40%, transparent);
+  animation: install-fade 160ms ease-out;
+}
+
+.install__panel {
+  width: min(440px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px 20px;
+  border-radius: var(--radius-sheet);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.install__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--touch);
+}
+
+.install__eyebrow {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sub);
+}
+
+.install__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -6px;
+}
+
+.install__close {
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  margin-right: -10px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: none;
+  color: var(--sub);
+  cursor: pointer;
+}
+
+.install__close:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.install__art {
+  display: grid;
+  place-items: center;
+  height: 200px;
+  margin-top: 4px;
+  border-radius: var(--radius-card);
+  background: var(--bg);
+  overflow: hidden;
+  animation: install-slide 200ms ease-out;
+}
+
+.install-art {
+  width: auto;
+  height: 180px;
+  margin-top: 20px;
+  font-family: var(--font-sans);
+}
+
+.install-art__hl {
+  animation: install-pulse 1.6s ease-in-out infinite;
+}
+
+.install-qr {
+  display: block;
+  padding: 6px;
+  border-radius: var(--radius-thumb);
+  background: var(--qr-bg);
+}
+
+.install__body {
+  padding-top: 16px;
+}
+
+.install__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+
+.install__count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.install__optional {
+  padding: 2px 8px;
+  border-radius: var(--radius-chip);
+  background: var(--bg);
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.install__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.install__text {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+.install__tip {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.install__note {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-input);
+  background: var(--primary-weak);
+  color: var(--primary-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.install__cta {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.install__cta .pill {
+  align-self: flex-start;
+}
+
+.install__error {
+  margin: 0;
+  color: var(--drop);
+  font-size: 13px;
+}
+
+.install__alt {
+  margin-top: 10px;
+  margin-left: -4px;
+}
+
+.install__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.install__dots {
+  display: flex;
+  gap: 5px;
+}
+
+.install__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-chip);
+  background: var(--line);
+  transition: width 200ms ease, background-color 200ms ease;
+}
+
+.install__dot--on {
+  width: 16px;
+  background: var(--primary);
+}
+
+.install__actions {
+  display: flex;
+  gap: 8px;
+}
+
+@keyframes install-fade {
+  from { opacity: 0; }
+}
+
+@keyframes install-slide {
+  from { opacity: 0; transform: translateX(10px); }
+}
+
+@keyframes install-pulse {
+  50% { opacity: 0.35; }
+}
+
+@media (max-width: 640px) {
+  /* 휴대폰에서는 아래에서 올라오는 시트 */
+  .install {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .install__panel {
+    width: 100%;
+    max-height: 92dvh;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  }
+
+  .install__art {
+    height: 180px;
+  }
+
+  .install-art {
+    height: 160px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .install,
+  .install__art,
+  .install-art__hl,
+  .install__dot {
+    animation: none;
+    transition: none;
+  }
+}

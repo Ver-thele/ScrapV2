@@ -24,6 +24,8 @@ object ScrapTokens {
         val Buy = Color(0xFF12805A)
         val Drop = Color(0xFFD92B3A)
         val Star = Color(0xFF2F6FED)
+        val QrFg = Color(0xFF191F28)
+        val QrBg = Color(0xFFFFFFFF)
     }
 
     /** 시스템 다크 모드 */
@@ -43,6 +45,8 @@ object ScrapTokens {
         val Buy = Color(0xFF4CC38A)
         val Drop = Color(0xFFFF6B76)
         val Star = Color(0xFF5B8DF5)
+        val QrFg = Color(0xFF191F28)
+        val QrBg = Color(0xFFFFFFFF)
     }
 
     object Dimens {

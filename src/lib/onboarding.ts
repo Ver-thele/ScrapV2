@@ -1,3 +1,5 @@
+import { parseInstallParam } from "@/lib/installGuide";
+
 /**
  * ONB 온보딩 상태. 기기(브라우저) 저장소에 "봤음"을 남긴다(DB 없음). 앱 WebView와 웹 브라우저는 각자 한 번씩 본다.
  * 설정의 '사용법 다시 보기'는 이벤트로 온보딩을 다시 연다.
@@ -31,10 +33,14 @@ export function openOnboarding(): void {
 /** §4.1 시작 화면·로그인 화면. 온보딩은 저장함에 들어간 뒤에 띄운다. */
 const AUTH_PATHS = ["/", "/login", "/signup", "/forgot-password", "/reset-password"];
 
-/** 처음 열 때 띄울지. 공유 받는 화면(/share)은 담기 흐름이라, 시작·로그인 화면(§4.1)은 들어가기 전이라 띄우지 않는다. */
-export function shouldShowOnboarding(storage: Storage | null, pathname: string): boolean {
+/**
+ * 처음 열 때 띄울지. 공유 받는 화면(/share)은 담기 흐름이라, 시작·로그인 화면(§4.1)은 들어가기 전이라 띄우지 않는다.
+ * 설치 안내 링크(?install=, INS-4)로 연 화면은 설치 안내가 먼저라 이번에는 띄우지 않는다(봤음으로 남기지 않아 다음에 뜬다).
+ */
+export function shouldShowOnboarding(storage: Storage | null, pathname: string, search = ""): boolean {
   if (pathname === "/share" || pathname.startsWith("/share/")) return false;
   if (AUTH_PATHS.includes(pathname)) return false;
+  if (parseInstallParam(search)) return false;
   return !hasSeenOnboarding(storage);
 }
 

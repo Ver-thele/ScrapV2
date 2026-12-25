@@ -16,4 +16,6 @@
     <color name="scrap_buy">#FF4CC38A</color>
     <color name="scrap_drop">#FFFF6B76</color>
     <color name="scrap_star">#FF5B8DF5</color>
+    <color name="scrap_qr_fg">#FF191F28</color>
+    <color name="scrap_qr_bg">#FFFFFFFF</color>
 </resources>

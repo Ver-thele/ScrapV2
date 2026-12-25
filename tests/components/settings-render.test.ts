@@ -40,29 +40,17 @@ describe("§8.8 SET-1 설정 화면", () => {
     expect(html).not.toContain(`>${CODE}<`);
   });
 
-  it("SET-1·§7.3 아이폰 단축어 카드: env가 비어 있으면 '준비 중이에요', 받기 버튼 없음", async () => {
+  it("SET-1·INS 아이폰 단축어 카드: [설치 안내 보기]로 단계 모달을 연다('찜에 담기' 설명)", async () => {
     const html = await settingsHtml();
-    expect(html).toContain("아이폰 단축어");
-    expect(html).toContain("준비 중이에요");
-    expect(html).not.toContain("단축어 받기");
-    expect(html).toContain("방금 복사한 코드를 붙여넣으세요");
-    expect(html).toContain("찜에 담기");
-  });
-
-  it("§7.3 NEXT_PUBLIC_IOS_SHORTCUT_URL이 있으면 iCloud 링크로 가는 '단축어 받기' 버튼", async () => {
-    vi.stubEnv("NEXT_PUBLIC_IOS_SHORTCUT_URL", "https://www.icloud.com/shortcuts/abc123");
-    const html = await settingsHtml();
-    expect(html).toContain('href="https://www.icloud.com/shortcuts/abc123"');
-    expect(html).toContain("단축어 받기");
     const ios = html.slice(html.indexOf('id="ios-title"'), html.indexOf("</section>", html.indexOf('id="ios-title"')));
-    expect(ios).not.toContain("준비 중이에요");
+    expect(ios).toContain("아이폰 단축어");
+    expect(ios).toContain("설치 안내 보기");
+    expect(ios).toContain("찜에 담기");
   });
 
-  it("SET-1 안드로이드 설치 안내: 크롬 → 앱 설치, 삼성 인터넷은 공유 목록에 안 뜸", async () => {
+  it("SET-1·INS-7 크롬 웹앱 설치 안내는 설정 카드가 아니라 안드로이드 모달 안에 있다", async () => {
     const html = await settingsHtml();
-    expect(html).toContain("크롬");
-    expect(html).toContain("앱 설치");
-    expect(html).toContain("삼성 인터넷");
+    expect(html).not.toContain("안드로이드 설치 안내");
   });
 
   it("SET-1 휴지통 바로가기와 '사용법 다시 보기'", async () => {
@@ -117,17 +105,12 @@ describe("§14 설정 화면: 안드로이드 앱 안과 웹", () => {
     expect(html).not.toContain("안드로이드 앱 받기");
   });
 
-  it("SHOT-5 웹에서는 스크린샷 카드가 없고, '안드로이드 앱 받기' 카드는 env가 비면 '준비 중이에요'", async () => {
+  it("SHOT-5·INS 웹에서는 스크린샷 카드가 없고 '안드로이드 앱 받기' 카드의 [설치 안내 보기]", async () => {
     const html = await settingsHtml();
     expect(html).not.toContain("스크린샷 자동 담기");
-    expect(html).toContain("안드로이드 앱 받기");
-    expect(html).toContain("안드로이드 설치 안내");
-  });
-
-  it("SHOT-5 NEXT_PUBLIC_ANDROID_APK_URL이 있으면 '앱 받기' 버튼", async () => {
-    vi.stubEnv("NEXT_PUBLIC_ANDROID_APK_URL", "https://example.com/scrap.apk");
-    const html = await settingsHtml();
-    expect(html).toContain('href="https://example.com/scrap.apk"');
+    const card = html.slice(html.indexOf('id="android-app-title"'), html.indexOf("</section>", html.indexOf('id="android-app-title"')));
+    expect(card).toContain("안드로이드 앱 받기");
+    expect(card).toContain("설치 안내 보기");
   });
 });
 
