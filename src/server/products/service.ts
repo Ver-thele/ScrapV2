@@ -5,6 +5,7 @@ import { isTrashExpired, trashCutoffIso } from "@/lib/trash";
 import { classify } from "@/server/extractor/classifier";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from "@/server/extractor/llm";
 import { unsupportedSiteMessage } from "@/server/extractor/pageFetch";
+import { sourceOfUrl } from "@/server/extractor/source";
 import type { Extractor, ScreenshotInput } from "@/server/extractor/types";
 import { DuplicateUrlError, type NewProduct, type Repo } from "@/server/repo/types";
 
@@ -15,6 +16,9 @@ import { DuplicateUrlError, type NewProduct, type Repo } from "@/server/repo/typ
 
 export const LIMIT_MESSAGE = "오늘 분석 횟수를 다 썼어요. 내일 다시 시도해 주세요.";
 export const SCREENSHOT_REFRESH_MESSAGE = "링크로 담은 상품만 할인을 다시 확인할 수 있어요";
+/** CARD-7 링크 넣기·바꾸기에서 같은 기기의 다른 상품이 이미 쓰는 링크일 때. */
+export const LINK_TAKEN_MESSAGE = "이미 저장함에 있는 링크예요.";
+export const LINK_IN_TRASH_MESSAGE = "휴지통에 있는 상품의 링크예요. 휴지통에서 지우고 다시 넣어 주세요.";
 
 /** 사용자가 고칠 수 있는 입력 문제(400). 문장은 그대로 화면에 보인다. */
 export class UserInputError extends Error {
@@ -73,6 +77,11 @@ export interface ProductService {
   setDiscountEnd(deviceId: DeviceCode, id: string, endsOn: string | null): Promise<Product>;
   /** MB-1. 켜면 켠 시각을 남기고, 끄면 지운다. 메모 기능은 없다(예전 메모는 지운다). */
   setMustBuy(deviceId: DeviceCode, id: string, on: boolean): Promise<Product>;
+  /**
+   * CARD-7 링크 넣기·바꾸기. 분석하지 않는다(이름·가격·할인은 그대로, 횟수 안 씀). 출처는 주소로 정하므로
+   * 스크린샷 상품은 링크 상품이 된다. 같은 기기의 다른 상품(휴지통 포함)이 쓰는 링크면 안내 문장으로 막는다.
+   */
+  setLink(deviceId: DeviceCode, id: string, rawUrl: string): Promise<Product>;
   /** TR-1 */
   moveToTrash(deviceId: DeviceCode, id: string): Promise<Product>;
   /** TR-3: 최근 삭제 순. 30일 지난 상품은 정리 전이라도 빼고, 정리는 응답 뒤로 미룬다(TR-4). */
@@ -269,6 +278,25 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
       const p = await repo.products.update(deviceId, id, { discount: { ...current.discount, endsAt } }, now());
       if (!p) throw new NotFoundError();
       return p;
+    },
+
+    async setLink(deviceId, id, rawUrl) {
+      const current = await live(deviceId, id);
+      const url = parseLink(rawUrl);
+      if (current.url === url) return current;
+      const taken = await repo.products.findByUrl(deviceId, url);
+      if (taken && taken.id !== id) {
+        throw new UserInputError(taken.deletedAt === null ? LINK_TAKEN_MESSAGE : LINK_IN_TRASH_MESSAGE);
+      }
+      try {
+        const p = await repo.products.update(deviceId, id, { link: { url, source: sourceOfUrl(url) } }, now());
+        if (!p) throw new NotFoundError();
+        return p;
+      } catch (e) {
+        // 같은 링크를 동시에 넣은 경우(위 확인과 저장 사이)
+        if (e instanceof DuplicateUrlError) throw new UserInputError(LINK_TAKEN_MESSAGE);
+        throw e;
+      }
     },
 
     async setMustBuy(deviceId, id, on) {

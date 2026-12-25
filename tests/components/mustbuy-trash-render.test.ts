@@ -55,6 +55,7 @@ function sheet(product: Product) {
       onClose: noop,
       onRefresh: noop,
       onSaveEnd: noop,
+      onSaveLink: noop,
       onDelete: noop,
     }),
   );
@@ -174,6 +175,23 @@ describe("CARD-4·CARD-5·CARD-6 ⋯ 메뉴 시트", () => {
   it("CARD-6 링크 상품은 [쇼핑몰에서 보기]가 새 탭 링크", () => {
     expect(sheet(p({}))).toMatch(/<a[^>]*href="https:\/\/www\.musinsa\.com\/products\/1"[^>]*target="_blank"/);
     expect(sheet(p({ source: "screenshot", url: null }))).not.toContain("쇼핑몰에서 보기");
+  });
+});
+
+describe("CARD-7 ⋯ 메뉴 링크 넣기·바꾸기", () => {
+  it("CARD-7 스크린샷 상품은 [링크 넣기], 링크 상품은 [링크 바꾸기]가 보인다", () => {
+    const shot = sheet(p({ source: "screenshot", url: null }));
+    expect(shot).toContain("링크 넣기");
+    expect(shot).not.toContain("링크 바꾸기");
+    const linked = sheet(p({}));
+    expect(linked).toContain("링크 바꾸기");
+    expect(linked).not.toContain("링크 넣기");
+  });
+
+  it("CARD-7 입력창은 처음에 닫혀 있다(누르면 열린다)", () => {
+    const html = sheet(p({ source: "screenshot", url: null }));
+    expect(html).toMatch(/aria-expanded="false"[^>]*>[\s\S]*?링크 넣기/);
+    expect(html).not.toContain('type="url"');
   });
 });
 

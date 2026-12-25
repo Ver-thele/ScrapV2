@@ -1,5 +1,6 @@
 import { extractorMode, getEnv } from "@/lib/env";
 import { AlertsProvider } from "./AlertsProvider";
+import { HelpLink } from "./HelpLink";
 import { NavLinks } from "./NavLinks";
 import { Onboarding } from "./Onboarding";
 import { ToastProvider } from "./Toast";
@@ -29,6 +30,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <NavLinks />
         </nav>
         <main className="main">
+          <HelpLink />
           <ToastProvider>{children}</ToastProvider>
         </main>
       </div>

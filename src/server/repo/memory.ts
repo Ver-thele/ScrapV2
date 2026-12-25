@@ -164,6 +164,16 @@ export function createMemoryRepo(): Repo {
       async update(deviceId, id, patch, now = new Date()) {
         const row = own(deviceId, id);
         if (!row) return null;
+        // CARD-7: 바꾸기 전에 중복을 본다(Supabase의 (device_id, url) 유일 인덱스와 같은 규칙, 휴지통 포함)
+        if (patch.link !== undefined) {
+          for (const other of products.values()) {
+            if (other.deviceId === deviceId && other.product.id !== id && other.product.url === patch.link.url) {
+              throw new DuplicateUrlError();
+            }
+          }
+          row.product.url = patch.link.url;
+          row.product.source = patch.link.source;
+        }
         if (patch.status !== undefined) row.product.status = patch.status;
         if (patch.discount !== undefined) row.product.discount = structuredClone(patch.discount);
         if (patch.mustBuy !== undefined) row.product.mustBuy = patch.mustBuy;

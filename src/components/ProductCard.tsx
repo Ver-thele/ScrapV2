@@ -62,6 +62,29 @@ export function ProductCard(props: {
     </>
   );
 
+  // 링크 안에 들어가므로 블록 요소(h3·p) 대신 span으로 그린다(<a> 안 <p>·<h3>는 HTML에서 어색하다)
+  const info = (
+    <>
+      <span className="product__brand">{p.brand ?? ""}</span>
+      <span className="product__name">{p.name}</span>
+      <span className="product__price">
+        {pct !== null ? (
+          <span className="product__pct">
+            <span className="visually-hidden">할인율 </span>
+            {pct}%
+          </span>
+        ) : null}
+        <strong>{won(currentPrice(p))}</strong>
+        {pct !== null && p.originalPrice ? (
+          <>
+            <span className="visually-hidden">정가</span>
+            <s className="product__orig">{won(p.originalPrice)}</s>
+          </>
+        ) : null}
+      </span>
+    </>
+  );
+
   return (
     <article
       className={"product" + (p.status !== "saved" ? " product--done" : "") + (highlight ? " is-highlight" : "")}
@@ -89,34 +112,24 @@ export function ProductCard(props: {
       </div>
 
       <div className="product__body">
-        <div className="product__brand-row">
-          <p className="product__brand">{p.brand ?? ""}</p>
-          <button
-            type="button"
-            className="product__more"
-            aria-label={`${p.name} 메뉴`}
-            aria-haspopup="dialog"
-            onClick={() => setMenu(true)}
-          >
-            <MoreIcon size={18} />
-          </button>
-        </div>
-        <h3 className="product__name">{p.name}</h3>
-        <p className="product__price">
-          {pct !== null ? (
-            <span className="product__pct">
-              <span className="visually-hidden">할인율 </span>
-              {pct}%
-            </span>
-          ) : null}
-          <strong>{won(currentPrice(p))}</strong>
-          {pct !== null && p.originalPrice ? (
-            <>
-              <span className="visually-hidden">정가</span>
-              <s className="product__orig">{won(p.originalPrice)}</s>
-            </>
-          ) : null}
-        </p>
+        {/* CARD-1: 링크 상품은 브랜드·이름·가격도 원래 페이지를 새 탭으로 연다. ⋯ 버튼은 링크 안에 넣을 수 없어 형제로 두고 위치만 겹친다 */}
+        {p.url ? (
+          <a className="product__info" href={p.url} target="_blank" rel="noopener noreferrer">
+            {info}
+            <span className="visually-hidden"> 쇼핑몰에서 보기(새 탭)</span>
+          </a>
+        ) : (
+          <div className="product__info">{info}</div>
+        )}
+        <button
+          type="button"
+          className="product__more"
+          aria-label={`${p.name} 메뉴`}
+          aria-haspopup="dialog"
+          onClick={() => setMenu(true)}
+        >
+          <MoreIcon size={18} />
+        </button>
       </div>
 
       {p.status === "saved" ? (
@@ -149,6 +162,12 @@ export function ProductCard(props: {
             else void patch("refresh", { refreshDiscount: true }).then((ok) => ok && setMenu(false));
           }}
           onSaveEnd={(endsOn) => patch("end", { discountEndsOn: endsOn })}
+          onSaveLink={async (url) => {
+            // CARD-7: 성공하면 카드가 링크 상품으로 바뀐다(사진·이름을 누르면 쇼핑몰이 열린다)
+            const ok = await patch("link", { url });
+            if (ok) onMessage(isScreenshot ? "링크를 넣었어요" : "링크를 바꿨어요");
+            return ok;
+          }}
           onDelete={() => {
             setMenu(false);
             void run("delete", async () => onDeleted(await deleteProduct(p.id)));

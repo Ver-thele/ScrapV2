@@ -170,6 +170,8 @@ export const ProductPatchSchema = z.union([
   z.object({ refreshDiscount: z.literal(true) }).strict(),
   z.object({ discountEndsOn: z.string().nullable() }).strict(),
   z.object({ mustBuy: z.boolean() }).strict(),
+  // CARD-7 (M12): 링크 넣기·바꾸기. 검사(http(s)·중복)는 서버 서비스가 한다
+  z.object({ url: z.string().min(1).max(2000) }).strict(),
 ]);
 export type ProductPatch = z.infer<typeof ProductPatchSchema>;
 

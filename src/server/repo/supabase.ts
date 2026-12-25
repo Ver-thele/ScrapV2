@@ -182,6 +182,7 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
     let q = db.from("products").update(values).eq("device_id", deviceId).eq("id", id);
     if (extra) q = extra(q);
     const { data, error } = await q.select(PRODUCT_COLUMNS).maybeSingle<ProductRow>();
+    if (error?.code === "23505") throw new DuplicateUrlError(); // CARD-7 링크 바꾸기: (device_id, url) 유일 인덱스
     if (error) fail(op, error);
     return data ? toProduct(data) : null;
   }
@@ -380,6 +381,11 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
         if (patch.mustBuy !== undefined) values.must_buy = patch.mustBuy;
         if (patch.mustBuyNote !== undefined) values.must_buy_note = patch.mustBuyNote;
         if (patch.mustBuyAt !== undefined) values.must_buy_at = patch.mustBuyAt;
+        // CARD-7: url·source를 한 번에 바꿔 products_url_check를 지킨다. 중복은 유일 인덱스(23505)가 막는다(patchOne)
+        if (patch.link !== undefined) {
+          values.url = patch.link.url;
+          values.source = patch.link.source;
+        }
         if (Object.keys(values).length === 0) return this.get(deviceId, id);
         return patchOne("products.update", deviceId, id, values);
       },

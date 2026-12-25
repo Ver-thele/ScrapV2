@@ -15,5 +15,7 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     environment: "node",
     env: { TZ: "UTC" },
+    // 파일 47개가 동시에 처음 뜰 때 라우트 모듈을 불러오느라 첫 테스트가 기본 5초를 넘는 일이 있다(테스트 전용, 사이트 속도와 무관)
+    testTimeout: 20000,
   },
 });
