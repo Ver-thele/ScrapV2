@@ -1,6 +1,6 @@
 import type { Trigger } from "@/domain/alert";
 import type { Device, DeviceCode } from "@/domain/device";
-import type { Category, Discount, ExtractedProduct, Product, ProductStatus } from "@/domain/product";
+import type { Category, Discount, ExtractedProduct, Product, ProductSource, ProductStatus } from "@/domain/product";
 
 /**
  * 저장소 인터페이스. 메모리 구현과 Supabase 구현이 같은 계약을 따른다(tests/repo/*.contract.test.ts).
@@ -53,6 +53,11 @@ export type ProductUpdate = Partial<{
   mustBuy: boolean;
   mustBuyNote: string | null;
   mustBuyAt: string | null;
+  /**
+   * CARD-7: 링크와 출처를 함께 바꾼다(스크린샷 상품 → 링크 상품). 스키마 규칙 (source = 'screenshot') = (url is null)을
+   * 지키려고 출처는 screenshot이 될 수 없다. 같은 기기의 다른 상품(휴지통 포함)이 쓰는 링크면 DuplicateUrlError.
+   */
+  link: { url: string; source: Exclude<ProductSource, "screenshot"> };
 }>;
 
 export interface ProductRepo {

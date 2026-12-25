@@ -202,8 +202,8 @@ export function OnboardingDialog({
   );
 }
 
-/** 설정의 '사용법 다시 보기'. */
-export function ReplayOnboardingButton() {
+/** 첫 실행 안내(ONB)를 다시 연다. 사용법 화면(GUIDE-3)에서 쓴다. */
+export function ReplayOnboardingButton({ label = "사용법 다시 보기" }: { label?: string }) {
   return (
     <button
       type="button"
@@ -212,7 +212,7 @@ export function ReplayOnboardingButton() {
         void import("@/lib/onboarding").then((m) => m.openOnboarding());
       }}
     >
-      사용법 다시 보기
+      {label}
     </button>
   );
 }

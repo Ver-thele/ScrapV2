@@ -10,7 +10,7 @@ export const maxDuration = 300;
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** SPEC §9 PATCH /api/products/:id  {status} | {refreshDiscount: true} | {discountEndsOn} | {mustBuy} */
+/** SPEC §9 PATCH /api/products/:id  {status} | {refreshDiscount: true} | {discountEndsOn} | {mustBuy} | {url}(CARD-7) */
 export async function PATCH(req: Request, { params }: Ctx) {
   const { id } = await params;
   let analyzing = false;
@@ -27,6 +27,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       analyzing = true;
       product = await service.refreshDiscount(deviceId, id);
     } else if ("mustBuy" in patch) product = await service.setMustBuy(deviceId, id, patch.mustBuy);
+    else if ("url" in patch) product = await service.setLink(deviceId, id, patch.url);
     else product = await service.setDiscountEnd(deviceId, id, patch.discountEndsOn);
 
     const body: ProductResponse = { product };

@@ -2,6 +2,7 @@ import { extractorMode, getEnv } from "@/lib/env";
 import { AlertsProvider } from "./AlertsProvider";
 import { InstallGuideProvider } from "./install/InstallGuideProvider";
 import { SidebarInstallCard } from "./install/SidebarInstallCard";
+import { HelpLink } from "./HelpLink";
 import { NavLinks } from "./NavLinks";
 import { Onboarding } from "./Onboarding";
 import { ToastProvider } from "./Toast";
@@ -44,6 +45,7 @@ export function AppShell({
             {inApp ? null : <SidebarInstallCard />}
           </nav>
           <main className="main">
+            <HelpLink />
             <ToastProvider>{children}</ToastProvider>
           </main>
         </div>
