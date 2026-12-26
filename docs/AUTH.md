@@ -24,7 +24,7 @@ Authentication → Sign In / Providers → **Email**이 켜져 있으면 돼요(
 1. **SMTP 연결:** Supabase 기본 메일은 프로젝트 팀원에게만, 시간당 2통만 보내요. 실제 사용자에게 보내려면
    Authentication → Emails → SMTP Settings에서 메일 서비스(예: Gmail 앱 비밀번호, Brevo)를 연결해요.
    새 무료 프로젝트는 SMTP를 연결해야 메일 템플릿도 바꿀 수 있어요.
-2. **Site URL:** Authentication → URL Configuration → Site URL을 배포 주소로(예: `https://scrap-v2-seven.vercel.app`, 끝에 `/` 없이).
+2. **Site URL:** Authentication → URL Configuration → Site URL을 배포 주소로(예: `https://thewishpin.vercel.app`, 끝에 `/` 없이).
 3. **템플릿:** Authentication → Emails → Templates → **Reset Password**의 링크를 우리 주소로 바꿔요.
 
 ```html
