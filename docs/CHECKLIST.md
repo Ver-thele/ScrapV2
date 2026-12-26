@@ -415,3 +415,18 @@ DB 마이그레이션은 없다(스키마 그대로).
 - [ ] Supabase(운영)에서 링크를 넣은 상품의 url·source가 바뀌어 있고 오류 로그가 없다
 - [ ] 안드로이드 앱에서도 [링크 넣기]가 되고, 휴대폰 키보드가 주소 입력용(.com 키)으로 뜬다
 - [ ] 사용법 3단계에 [링크 넣기] 안내가, 4·6단계에 바뀐 문구('별을 누른 상품', '알려 줘요')가 보인다
+
+## M13 사용 지표 (§8.12 LOG)
+
+배포 전에 Supabase SQL Editor에서 supabase/migrations/0006_events.sql을 한 번 돌린다.
+- [ ] 0006을 돌린 뒤 events 표에 backfill 줄(product_saved·signed_up·guest_started)이 생기고, `select count(*) from events where name = 'product_saved'`가 기존 상품 수(휴지통 포함)와 같다
+- [ ] Vercel 대시보드 → 프로젝트 → Analytics를 켜고, 배포 주소를 열면 몇 분 안에 방문이 잡힌다. 페이지 주소에 ?·# 뒤 값이 없다
+- [ ] 새 시크릿 창에서 링크를 담으면 events에 product_saved(channel web)와 guest_started가 한 줄씩 생기고, 하나 더 담으면 product_saved만 늘어난다
+- [ ] 같은 링크를 다시 담으면(이미 담은 상품) 이벤트가 늘지 않는다
+- [ ] 안드로이드 앱 입력창으로 담으면 channel app, 공유하기로 담으면 share, 아이폰 단축어로 담으면 ios
+- [ ] 가입하면 signed_up이 한 줄 생기고, 로그아웃 후 다시 로그인해도 늘지 않는다
+- [ ] 상품 카드의 사진·이름·⋯ 메뉴 '쇼핑몰에서 보기'를 누르면 shop_opened가 from photo·info·menu로 쌓이고, 쇼핑몰 페이지는 평소처럼 열린다
+- [ ] 별·⋯·샀어요·포기했어요·되돌리기·삭제를 누르면 card_action이 맞는 action으로 쌓인다
+- [ ] 상품을 휴지통으로 보내고 휴지통을 비워도 product_saved 수가 줄지 않는다
+- [ ] docs/METRICS.md의 쿼리가 오류 없이 돈다
+- [ ] Vercel 로그에 `[events] 기록 실패`가 없다

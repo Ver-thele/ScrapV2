@@ -6,6 +6,7 @@ import { APP_DESCRIPTION, APP_NAME } from "@/lib/brand";
 import { getEnv } from "@/lib/env";
 import { isAndroidAppUserAgent } from "@/lib/nativeApp";
 import RegisterSW from "@/components/RegisterSW";
+import { WebAnalytics } from "@/components/WebAnalytics";
 import { getIosShortcutUrl } from "@/server/appSettings";
 import { touchCurrentDevice } from "@/server/currentDevice";
 import "@/styles/tokens.css";
@@ -51,6 +52,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <AppShell shortcutUrl={shortcutUrl} apkUrl={apkUrl} inApp={inApp}>
           {children}
         </AppShell>
+        {/* LOG-1 접속 지표(Vercel Web Analytics, 경로만) */}
+        <WebAnalytics />
       </body>
     </html>
   );

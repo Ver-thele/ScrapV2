@@ -102,7 +102,12 @@ export function createAccountService(deps: { repo: Repo; auth: AuthGateway }): A
       const b = body(SignupRequestSchema, input);
       const email = parseEmail(b.email);
       const { userId } = await auth.signUp(email, parseNewPassword(b.password));
-      return attach(current, userId);
+      const signedIn = await attach(current, userId);
+      // LOG-3 사용 지표: 계정 저장함 기기로 한 번. 기록에 실패해도 가입은 성공이다(LOG-7)
+      await repo.events.record(signedIn.deviceId, { name: "signed_up", props: {} }).catch((e: unknown) => {
+        console.error(`[events] 기록 실패: ${e instanceof Error ? e.name : "unknown"}`);
+      });
+      return signedIn;
     },
 
     async logIn(current, input) {

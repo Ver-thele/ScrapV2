@@ -1,4 +1,5 @@
 import type { DeviceCode } from "@/domain/device";
+import type { SaveChannel } from "@/domain/event";
 import type { Discount, PageDigest, Product, ProductNotice, ProductStatus } from "@/domain/product";
 import { endOfDayKst, isYmd, startOfDayKst, todayKst } from "@/lib/kst";
 import { isTrashExpired, trashCutoffIso } from "@/lib/trash";
@@ -62,6 +63,10 @@ export interface ProductServiceDeps {
    * 없으면 기다리지 않고 바로 실행한다.
    */
   defer?: (task: () => Promise<void>) => void;
+  /** LOG-4 이 요청이 담는 경로(사용 지표). 없으면 web. */
+  channel?: SaveChannel;
+  /** LOG-7 사용 지표 기록을 응답 뒤로 미룬다(앱에서는 after). 휴지통 정리(defer)와 따로 둔다. 없으면 기다리지 않고 바로 실행한다. */
+  deferEvents?: (task: () => Promise<void>) => void;
 }
 
 export type AddResult = { product: Product; notice?: ProductNotice };
@@ -114,6 +119,7 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
   const { repo } = deps;
   const now = deps.now ?? (() => new Date());
   const defer = deps.defer ?? ((task) => void task());
+  const deferEvents = deps.deferEvents ?? ((task) => void task());
 
   /** 휴지통이 아닌 이 기기 상품. */
   async function live(deviceId: DeviceCode, id: string): Promise<Product> {
@@ -178,6 +184,29 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
     }
   }
 
+  /**
+   * LOG-2·LOG-4·LOG-7 사용 지표: 새로 담았거나 휴지통에서 되살렸을 때 응답 뒤에 기록한다(duplicate는 세지 않는다).
+   * 계정 없는 기기의 저장이면 guest_started도 남긴다(repo가 기기마다 한 번만 남긴다). 실패해도 담기를 막지 않는다.
+   */
+  function recordSaved(deviceId: DeviceCode, result: AddResult): AddResult {
+    if (result.notice === "duplicate") return result;
+    const at = now();
+    const props = {
+      channel: deps.channel ?? "web",
+      kind: result.product.source === "screenshot" ? "screenshot" : "link",
+      restored: result.notice === "restored",
+    } as const;
+    deferEvents(async () => {
+      try {
+        await repo.events.record(deviceId, { name: "product_saved", props }, at);
+        if (!(await repo.accounts.userOf(deviceId))) await repo.events.record(deviceId, { name: "guest_started", props: {} }, at);
+      } catch (e) {
+        console.error(`[events] 기록 실패: ${e instanceof Error ? e.name : "unknown"}`);
+      }
+    });
+    return result;
+  }
+
   /** 링크 중복·휴지통 복원(TR-5). 분석하지 않는다. */
   async function existing(deviceId: DeviceCode, url: string): Promise<AddResult | null> {
     const found = await repo.products.findByUrl(deviceId, url);
@@ -197,7 +226,7 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
       const url = parseLink(rawUrl);
       await purgeExpired(deviceId); // 30일 지난 상품이 복원되지 않게(TR-4)
       const before = await existing(deviceId, url);
-      if (before) return before;
+      if (before) return recordSaved(deviceId, before);
 
       // EXT-1: 링크로 못 읽는 쇼핑몰은 분석(횟수 차감) 전에 바로 안내한다
       // 기기에서 읽은 페이지가 있으면 그걸로 분석한다(PAGE-2)
@@ -213,12 +242,12 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
           { ...extracted, url, category: extracted.category ?? classify(extracted.name) },
           [],
         );
-        return { product };
+        return recordSaved(deviceId, { product });
       } catch (e) {
         // 같은 링크를 동시에 담은 경우: 먼저 들어간 상품을 돌려준다
         if (e instanceof DuplicateUrlError) {
           const after = await existing(deviceId, url);
-          if (after) return after;
+          if (after) return recordSaved(deviceId, after);
         }
         throw e;
       }
@@ -241,7 +270,7 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
         { ...extracted, source: "screenshot", url: null, category: extracted.category ?? classify(extracted.name) },
         uploaded,
       );
-      return { product };
+      return recordSaved(deviceId, { product });
     },
 
     async setStatus(deviceId, id, status) {

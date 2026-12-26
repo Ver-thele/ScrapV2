@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Product } from "@/domain/product";
 import { todayKst, toKstYmd } from "@/lib/kst";
 import { discountBadge } from "@/lib/productView";
+import { track } from "@/lib/track";
 import { DiscountNote } from "./DiscountNote";
 import { CalendarIcon, ExternalIcon, LinkIcon, RefreshIcon, TrashIcon } from "./icons";
 
@@ -156,7 +157,13 @@ export function ProductMenuSheet(props: {
           </li>
           {p.url ? (
             <li>
-              <a className="sheet__item" href={p.url} target="_blank" rel="noopener noreferrer">
+              <a
+                className="sheet__item"
+                href={p.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => track({ name: "shop_opened", props: { from: "menu" } })}
+              >
                 <ExternalIcon size={20} />
                 <span>쇼핑몰에서 보기</span>
               </a>

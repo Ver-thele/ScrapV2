@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createClient, type PostgrestError } from "@supabase/supabase-js";
 import { TriggerSchema, type Trigger } from "@/domain/alert";
 import type { Device } from "@/domain/device";
+import { ONCE_PER_DEVICE, StoredEventSchema, type StoredEvent } from "@/domain/event";
 import { ProductSchema, type Product } from "@/domain/product";
 import {
   AccountConflictError,
@@ -553,6 +554,37 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
           .maybeSingle<{ id: string }>();
         if (error) fail("triggers.remove", error);
         return data !== null;
+      },
+    },
+
+    events: {
+      async record(deviceId, event, at = new Date()) {
+        const dedupeKey = ONCE_PER_DEVICE[event.name] ?? null;
+        const { error } = await db.from("events").upsert(
+          { device_id: deviceId, name: event.name, props: event.props, dedupe_key: dedupeKey, occurred_at: at.toISOString() },
+          // dedupe_key가 null이면 unique에 걸리지 않아 항상 들어간다(Postgres: null끼리는 같지 않다)
+          { onConflict: "device_id,dedupe_key", ignoreDuplicates: true },
+        );
+        if (error) fail("events.record", error);
+      },
+      async list(deviceId) {
+        const { data, error } = await db
+          .from("events")
+          .select("name, props, dedupe_key, occurred_at")
+          .eq("device_id", deviceId)
+          .order("occurred_at", { ascending: true })
+          .order("id", { ascending: true })
+          .returns<{ name: string; props: Record<string, unknown>; dedupe_key: string | null; occurred_at: string }[]>();
+        if (error) fail("events.list", error);
+        return (data ?? []).map(
+          (r): StoredEvent =>
+            StoredEventSchema.parse({
+              name: r.name,
+              props: r.props,
+              dedupeKey: r.dedupe_key,
+              occurredAt: new Date(r.occurred_at).toISOString(),
+            }),
+        );
       },
     },
 

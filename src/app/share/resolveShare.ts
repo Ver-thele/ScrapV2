@@ -17,7 +17,7 @@ export const shareErrorTarget = (message: string) => `${SAVED}?${SHARE_ERROR_PAR
  */
 export async function resolveShare(deviceId: DeviceCode, form: FormData): Promise<string> {
   try {
-    const service = getProductService();
+    const service = getProductService({ channel: "share" });
     const file = form.get("file");
     let main: string;
     if (file instanceof File && file.size > 0) {

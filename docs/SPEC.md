@@ -35,7 +35,7 @@
 - 서버는 sid로 devices 행을 찾고 없으면 만든다. last_seen_at은 하루 한 번 갱신하면 충분하다.
 - 아이폰 단축어는 쿠키가 없으므로 헤더 x-scrap-code에 기기 코드를 담아 /api/ingest만 호출한다. 쿼리스트링에는 코드를 넣지 않는다(로그에 남는다).
 - (MVP에서 삭제) 다른 기기에서 이어 쓰기와 /link, POST /api/link는 없앴다. 기기 코드는 아이폰 단축어 카드의 [코드 복사]로만 꺼낸다.
-- 기기 코드는 비밀번호처럼 다룬다: 로그·에러·분석 이벤트에 남기지 않고, 화면에는 보여 주지 않는다(설정의 단축어 카드에서 복사만 한다).
+- 기기 코드는 비밀번호처럼 다룬다: 로그·에러·외부 분석 도구에 남기지 않고(우리 DB의 events.device_id는 products처럼 내부 외래키로만 쓴다, §8.12), 화면에는 보여 주지 않는다(설정의 단축어 카드에서 복사만 한다).
 - 알려진 한계: 아이폰은 사파리와 "홈 화면에 추가"한 웹앱의 저장소가 분리될 수 있다. MVP에서는 따로 해결하지 않는다(단축어는 코드로 보내므로 영향 없음).
 
 ## 4.1 이메일 계정 (선택, 2026-12-21 승인)
@@ -113,6 +113,7 @@ analysis_log                     -- 분석 횟수 제한
 - enum 값은 check 제약으로 지킨다.
 - 모든 테이블 RLS 켜기, 정책 없음(anon·authenticated 접근 차단). 서버만 service role 키로 접근한다.
 - §4.1(0005_accounts): devices.merged_into uuid(합쳐진 계정 저장함), accounts(user_id → auth.users, device_id unique → devices), 함수 merge_devices(p_from, p_to)(상품·일정·확인한 알림을 한 트랜잭션으로 옮긴다, service_role만 실행).
+- §8.12(0006_events, 2026-12-26 승인): events(id, device_id → devices, name, props jsonb, dedupe_key, occurred_at). 지우거나 옮기지 않는 기록이다(상품 영구 삭제·계정 합치기와 무관). unique(device_id, dedupe_key)로 한 번만 셀 이벤트를 막는다. 마이그레이션이 기존 devices·accounts·products로 지난 기록을 채운다(props.backfill = true).
 - Storage 버킷 thumbnails는 private. 화면은 /api/images/<uuid>.webp로 받고, 라우트가 쿠키의 기기와 경로 앞부분(<device_id>/)을 확인한 뒤 내려준다. 응답 헤더 Cache-Control: private, max-age=31536000, immutable.
 - 도메인 타입의 정본은 src/domain/product.ts의 zod 스키마. DB 행 ↔ 도메인 변환은 repo 안에서만.
 - 카테고리 분류표: 이전 CATEGORY_TREE(상의·하의·아우터·원피스·신발·가방·액세서리) + MVP에서 더한 뷰티[스킨케어·메이크업·헤어/바디·향수]·식품[신선식품·가공식품·음료/간식·건강식품]·디지털/가전[휴대폰/태블릿·컴퓨터·음향·생활가전]·리빙[가구·주방·생활용품·인테리어]·취미/스포츠[운동·캠핑/아웃도어·도서/문구·게임/취미] + 기타(맨 끝). 정본은 src/domain/product.ts. 기존 상품은 다시 분류하지 않는다.
@@ -220,6 +221,18 @@ analysis_log                     -- 분석 횟수 제한
 - INS-7 안드로이드 첫 장 아래 "앱 설치가 어렵다면 → 크롬에서 앱 설치": 크롬으로 열기(삼성 인터넷은 공유 목록에 안 뜸) → ⋮ → 앱 설치 → 공유 3단계. 쿠팡·네이버와 스크린샷 자동 담기는 앱에서만 된다고 알린다.
 - INS-8 카드·모달 어디에도 기기 코드를 글자로 그리지 않는다(§4).
 
+### 8.12 사용 지표 (LOG, M13)
+- LOG-1 접속: Vercel Web Analytics(@vercel/analytics의 <Analytics />)로 방문·페이지뷰를 센다. 안드로이드 앱(WebView)도 같은 화면이라 함께 잡힌다. 외부 도구에는 기기 코드·이메일을 보내지 않는다.
+- LOG-2 guest_started: 계정이 없는 기기가 상품을 처음 저장할 때 한 번(dedupe_key guest_started). 첫 방문이 아니라 첫 저장이 '게스트 시작'이다.
+- LOG-3 signed_up: 가입에 성공하면 계정 저장함 기기로 한 번(dedupe_key signed_up).
+- LOG-4 product_saved {channel: web | app | share | ios, kind: link | screenshot, restored}: 새로 저장했거나 휴지통에서 되살렸을 때(restored: true). 이미 있는 상품(duplicate)은 세지 않는다. channel = /api/products(UA로 web·app) · /share · /api/ingest.
+- LOG-5 shop_opened {from: photo | info | menu}: 상품 카드에서 판매 페이지를 열 때(클라이언트).
+- LOG-6 card_action {action}: 상품 카드 버튼을 누를 때(클라이언트). action = purchased · dropped · undo · must_buy_on · must_buy_off · menu · refresh · set_end · set_link · delete.
+- LOG-7 서버 이벤트(LOG-2~4)는 기록에 실패해도 담기·가입을 막지 않는다. 담기 이벤트는 응답 뒤에 기록한다(담기 속도). 클라이언트 이벤트(LOG-5·6)는 POST /api/events로 보내고 실패를 화면에 알리지 않는다.
+- LOG-8 이벤트 이름·props는 src/domain/event.ts의 zod 스키마만 받는다. props에 상품 링크·이메일·기기 코드를 넣지 않는다.
+- LOG-9 사용자 수는 coalesce(devices.merged_into, events.device_id)로 센다(계정으로 합친 기기는 한 사람). 집계 SQL은 docs/METRICS.md.
+- 알림 지표는 이번 범위에서 뺐다. 이메일 알림을 만들 때 email_sent·email_clicked·email_unsubscribed를 같은 표에 더한다(§13).
+
 ## 9. API (모두 기기 범위. 다른 기기의 id는 404. 오류는 {error: 사용자에게 보여 줄 한국어 문장})
 - GET /api/me → {code, mode: 'real' | 'mock'}
 - (MVP에서 삭제) POST /api/link
@@ -238,6 +251,7 @@ analysis_log                     -- 분석 횟수 제한
 - POST /api/ingest (아이폰, 헤더 x-scrap-code, §7.3). 합쳐진 기기의 코드면 계정 저장함에 담는다(§4.1 ACC-4).
 - POST /api/auth/signup {email, password} → {ok, merged} + sid 교체 · POST /api/auth/login {email, password} → {ok, merged} + sid 교체 · POST /api/auth/logout → {ok} + 새 sid · POST /api/auth/forgot {email} → {ok} · POST /api/auth/reset {tokenHash, password} → {ok, merged} + sid 교체 (§4.1)
 - POST /share (안드로이드, §7.2)
+- POST /api/events {name: shop_opened | card_action, props} → 204 (§8.12 LOG-5·6). 모르는 이름·props는 400.
 ### 8.11 사용법 (/guide, GUIDE) (M11)
 - GUIDE-1 데스크톱 사이드바 맨 아래에 '사용법' 메뉴(? 아이콘)를 둔다. 640px 이하에서는 탭바를 4칸 그대로 두고, 화면 오른쪽 위에 ? 버튼(aria-label '사용법', 44px)을 띄운다. 시작·로그인 화면에는 보이지 않는다.
 - GUIDE-2 번호 붙은 단계: 상품 담기(웹: 링크·스크린샷·아이폰 단축어 / 앱: [공유]·입력창·자동 담기) → 저장함에서 모아 보기 → 쇼핑몰에서 다시 보기(CARD-1) → 무조건 살 것 → 샀는지 정하기 → 뭐 사지? → 정리 → 삭제와 휴지통. 해당 화면으로 가는 링크를 단다. 문구는 src/lib/guide.ts.
@@ -287,6 +301,7 @@ analysis_log                     -- 분석 횟수 제한
 - M10 휴대폰 설치 안내: 사이드바 카드 + 단계 모달(§8.10 INS-1~8), 설정 카드 통합(SET-1), QR(uqr)
 - M11 사용법 화면(/guide, §8.11 GUIDE-1~3) + 상품 카드 브랜드·이름·가격 링크(CARD-1)
 - M12 링크 넣기·바꾸기(CARD-7, PATCH {url}) + 사용법 문구 다듬기
+- M13 사용 지표(§8.12 LOG-1~9): 0006_events, POST /api/events, Vercel Web Analytics, docs/METRICS.md
 - 스키마를 S0에서 다 만들어 두므로 S1 뒤의 S2·S3·S4는 브랜치를 나눠 동시에 해도 된다(셸·배지 파일만 조심).
 
 ## 13. 하지 않는 것

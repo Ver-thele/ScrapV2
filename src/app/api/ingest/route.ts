@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     const deviceId = (await repo.devices.mergedInto(code.data)) ?? code.data;
     await repo.devices.ensure(deviceId); // last_seen_at 갱신(하루 한 번)
 
-    const service = getProductService();
+    const service = getProductService({ channel: "ios" });
     const type = req.headers.get("content-type") ?? "";
     let result;
     if (type.includes("multipart/form-data")) {
