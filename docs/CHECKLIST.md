@@ -246,7 +246,7 @@ Supabase
 - [x] 릴리스 APK가 새 키로 서명된다(apksigner v2, SHA-256 2d2e73db…f141) (2026-12-14)
 - [ ] 키와 keystore.properties를 두 군데 이상에 백업했다(docs/ANDROID.md "키 백업")
 - [ ] 디버그 앱을 지우고 GitHub Releases의 scrap.apk를 폰 브라우저로 받아 설치된다
-- [ ] 릴리스 앱이 프로덕션(scrap-v2-seven.vercel.app)을 연다
+- [ ] 릴리스 앱이 프로덕션(thewishpin.vercel.app)을 연다
 - [ ] 프로덕션에서 쿠팡 앱 → 공유 → 스크랩이 실제 상품명·가격으로 담긴다
 - [ ] 웹 설정의 "안드로이드 앱 받기" 버튼이 최신 APK를 받는다(NEXT_PUBLIC_ANDROID_APK_URL)
 
