@@ -294,7 +294,7 @@ analysis_log                     -- 분석 횟수 제한
 
 ## 14. 안드로이드 앱 (웹앱의 확장판)
 - 구조: 하이브리드. 앱(android/, Kotlin)은 웹앱 화면을 WebView로 그대로 띄운다. 디자인 언어의 정본은 웹이고, UI를 바꾸려면 웹만 고친다. 네이티브는 웹으로 못 하는 기능(공유 받기, 기기에서 페이지 읽기, 스크린샷 감지, 권한)만 맡고 JS 브리지로 웹에 연다.
-- 배포: APK 직접 배포(Play 스토어 아님). applicationId app.pulsescrap.android. 기준 기기 삼성 갤럭시. 서버 주소는 빌드 설정값(기본 https://scrap-v2-seven.vercel.app).
+- 배포: APK 직접 배포(Play 스토어 아님). applicationId app.pulsescrap.android. 기준 기기 삼성 갤럭시. 서버 주소는 빌드 설정값(기본 https://thewishpin.vercel.app).
 - NAT-1 앱 셸: 웹앱 /saved를 연다. 우리 origin 밖 링크(상품 원래 페이지 등)는 쇼핑 앱이나 브라우저로 연다. 첨부 버튼은 기기 파일 선택을 쓴다. UA 꼬리 ScrapAndroid/<버전>.
 - NAT-2 같은 저장함: 기기 코드는 웹앱이 발급한 sid 쿠키다(§4, 방식 그대로). 앱은 WebView 쿠키 저장소의 sid를 네이티브 요청에 Cookie로 싣고 웹과 같은 API를 쓴다. 값은 로그·알림에 남기지 않는다.
 - NAT-3 브리지: window.ScrapNative(addWebMessageListener, 우리 origin의 메인 프레임에만). 규약 정본은 src/domain/native.ts(zod)이고 앱의 BridgeRouter가 같은 모양을 지킨다. 요청 {id, method, params} → 응답 {id, ok: true, result} | {id, ok: false, error}. 메서드(bridgeVersion 1): getInfo, getPermissions, requestPermission({kind: media|usage|notifications}), getWatchSettings, setWatchSettings({enabled, mode: ask|auto, packages}), listApps(→ {apps: [{packageName, label, shopping, icon}]}), addLink({url} → {status: added, response: POST /api/products 응답} | {status: failed, message}, PAGE-6). 서버 렌더링은 UA 꼬리 "ScrapAndroid/<버전>"으로 앱인지 안다. 웹과 앱이 따로 배포되므로 하위 호환을 지키고, 모르는 메서드는 "지원하지 않는 기능이에요. 앱을 업데이트해 주세요."로 답한다.
