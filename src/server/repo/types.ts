@@ -1,5 +1,6 @@
 import type { Trigger } from "@/domain/alert";
 import type { Device, DeviceCode } from "@/domain/device";
+import type { StoredEvent, UsageEvent } from "@/domain/event";
 import type { Category, Discount, ExtractedProduct, Product, ProductSource, ProductStatus } from "@/domain/product";
 
 /**
@@ -134,6 +135,16 @@ export interface AlertDismissalRepo {
   add(deviceId: DeviceCode, key: string, now?: Date): Promise<void>;
 }
 
+/**
+ * 사용 지표(events, SPEC §8.12). 지우거나 옮기지 않는 기록이다(영구 삭제·계정 합치기와 무관).
+ * guest_started·signed_up은 dedupe_key(ONCE_PER_DEVICE)로 기기마다 한 번만 남는다.
+ */
+export interface EventRepo {
+  record(deviceId: DeviceCode, event: UsageEvent, at?: Date): Promise<void>;
+  /** 이 기기의 이벤트, 오래된 순. */
+  list(deviceId: DeviceCode): Promise<StoredEvent[]>;
+}
+
 export interface Repo {
   devices: DeviceRepo;
   accounts: AccountRepo;
@@ -142,6 +153,7 @@ export interface Repo {
   analysis: AnalysisLogRepo;
   triggers: TriggerRepo;
   dismissals: AlertDismissalRepo;
+  events: EventRepo;
 }
 
 /** last_seen_at 갱신 간격(SPEC §4 "하루 한 번이면 충분"). */

@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import type { CardAction } from "@/domain/event";
 import type { Product, ProductPatch } from "@/domain/product";
 import { deleteProduct, patchProduct } from "@/lib/clientApi";
 import { currentPrice, discountBadge, discountPercent, won } from "@/lib/productView";
+import { track } from "@/lib/track";
 import { CategoryIcon } from "./CategoryArt";
 import { MoreIcon, StarIcon } from "./icons";
 import { ProductMenuSheet, type CardBusy } from "./ProductMenuSheet";
@@ -47,6 +49,8 @@ export function ProductCard(props: {
   }
   const patch = (kind: NonNullable<CardBusy>, body: ProductPatch) =>
     run(kind, async () => onChanged(await patchProduct(p.id, body)));
+  /** LOG-6 사용 지표: 상품 카드 버튼을 눌렀다. */
+  const act = (action: CardAction) => track({ name: "card_action", props: { action } });
 
   const photo = (
     <>
@@ -92,7 +96,14 @@ export function ProductCard(props: {
     >
       <div className="product__top">
         {p.url ? (
-          <a className="product__photo" href={p.url} target="_blank" rel="noopener noreferrer" aria-label={`${p.name} 상품 페이지 새 탭으로 열기`}>
+          <a
+            className="product__photo"
+            href={p.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${p.name} 상품 페이지 새 탭으로 열기`}
+            onClick={() => track({ name: "shop_opened", props: { from: "photo" } })}
+          >
             {photo}
           </a>
         ) : (
@@ -105,7 +116,10 @@ export function ProductCard(props: {
           aria-pressed={p.mustBuy}
           aria-label="무조건 살 것"
           disabled={!!busy}
-          onClick={() => void patch("star", { mustBuy: !p.mustBuy })}
+          onClick={() => {
+            act(p.mustBuy ? "must_buy_off" : "must_buy_on");
+            void patch("star", { mustBuy: !p.mustBuy });
+          }}
         >
           <StarIcon size={20} filled={p.mustBuy} />
         </button>
@@ -114,7 +128,13 @@ export function ProductCard(props: {
       <div className="product__body">
         {/* CARD-1: 링크 상품은 브랜드·이름·가격도 원래 페이지를 새 탭으로 연다. ⋯ 버튼은 링크 안에 넣을 수 없어 형제로 두고 위치만 겹친다 */}
         {p.url ? (
-          <a className="product__info" href={p.url} target="_blank" rel="noopener noreferrer">
+          <a
+            className="product__info"
+            href={p.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => track({ name: "shop_opened", props: { from: "info" } })}
+          >
             {info}
             <span className="visually-hidden"> 쇼핑몰에서 보기(새 탭)</span>
           </a>
@@ -126,7 +146,10 @@ export function ProductCard(props: {
           className="product__more"
           aria-label={`${p.name} 메뉴`}
           aria-haspopup="dialog"
-          onClick={() => setMenu(true)}
+          onClick={() => {
+            act("menu");
+            setMenu(true);
+          }}
         >
           <MoreIcon size={18} />
         </button>
@@ -134,17 +157,26 @@ export function ProductCard(props: {
 
       {p.status === "saved" ? (
         <div className="product__decide">
-          <button type="button" className="btn btn--buy" disabled={!!busy} onClick={() => void patch("status", { status: "purchased" })}>
+          <button type="button" className="btn btn--buy" disabled={!!busy} onClick={() => {
+              act("purchased");
+              void patch("status", { status: "purchased" });
+            }}>
             샀어요
           </button>
-          <button type="button" className="btn btn--drop" disabled={!!busy} onClick={() => void patch("status", { status: "dropped" })}>
+          <button type="button" className="btn btn--drop" disabled={!!busy} onClick={() => {
+              act("dropped");
+              void patch("status", { status: "dropped" });
+            }}>
             포기했어요
           </button>
         </div>
       ) : (
         <div className={"product__status product__status--" + p.status}>
           <span>{p.status === "purchased" ? "샀어요" : "포기했어요"}</span>
-          <button type="button" className="text-btn" disabled={!!busy} onClick={() => void patch("status", { status: "saved" })}>
+          <button type="button" className="text-btn" disabled={!!busy} onClick={() => {
+              act("undo");
+              void patch("status", { status: "saved" });
+            }}>
             되돌리기
           </button>
         </div>
@@ -157,18 +189,24 @@ export function ProductCard(props: {
           busy={busy}
           onClose={() => setMenu(false)}
           onRefresh={() => {
+            act("refresh");
             // CARD-4: 스크린샷 상품은 모델을 부르지 않고 안내만
             if (isScreenshot) onMessage(SCREENSHOT_REFRESH_HINT);
             else void patch("refresh", { refreshDiscount: true }).then((ok) => ok && setMenu(false));
           }}
-          onSaveEnd={(endsOn) => patch("end", { discountEndsOn: endsOn })}
+          onSaveEnd={(endsOn) => {
+            act("set_end");
+            return patch("end", { discountEndsOn: endsOn });
+          }}
           onSaveLink={async (url) => {
+            act("set_link");
             // CARD-7: 성공하면 카드가 링크 상품으로 바뀐다(사진·이름을 누르면 쇼핑몰이 열린다)
             const ok = await patch("link", { url });
             if (ok) onMessage(isScreenshot ? "링크를 넣었어요" : "링크를 바꿨어요");
             return ok;
           }}
           onDelete={() => {
+            act("delete");
             setMenu(false);
             void run("delete", async () => onDeleted(await deleteProduct(p.id)));
           }}

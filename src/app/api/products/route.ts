@@ -1,4 +1,5 @@
 import { AddLinkRequestSchema, FolderSchema, type AddProductResponse, type ProductListResponse } from "@/domain/product";
+import { isAndroidAppUserAgent } from "@/lib/nativeApp";
 import { sortForFolder } from "@/lib/productView";
 import { getDeviceId } from "@/server/currentDevice";
 import { errorResponse, json } from "@/server/http";
@@ -42,7 +43,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const deviceId = await getDeviceId();
-    const service = getProductService();
+    // LOG-4: 안드로이드 앱(WebView·네이티브)은 UA 꼬리 ScrapAndroid로 구분한다
+    const service = getProductService({ channel: isAndroidAppUserAgent(req.headers.get("user-agent")) ? "app" : "web" });
     const type = req.headers.get("content-type") ?? "";
 
     let body: AddProductResponse;

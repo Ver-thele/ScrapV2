@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Trigger } from "@/domain/alert";
 import type { Device } from "@/domain/device";
+import { ONCE_PER_DEVICE, type StoredEvent } from "@/domain/event";
 import type { Product } from "@/domain/product";
 import {
   AccountConflictError,
@@ -26,6 +27,7 @@ export function createMemoryRepo(): Repo {
   const dismissals = new Map<string, Set<string>>(); // deviceId → alert_key
   const mergedTo = new Map<string, string>(); // deviceId → 합쳐진 계정 저장함(devices.merged_into)
   const accounts = new Map<string, string>(); // userId → deviceId
+  const events: (StoredEvent & { deviceId: string })[] = [];
 
   const own = (deviceId: string, id: string): Row | null => {
     const row = products.get(id);
@@ -304,6 +306,20 @@ export function createMemoryRepo(): Repo {
         const set = dismissals.get(deviceId) ?? new Set<string>();
         set.add(key);
         dismissals.set(deviceId, set);
+      },
+    },
+
+    events: {
+      async record(deviceId, event, at = new Date()) {
+        const dedupeKey = ONCE_PER_DEVICE[event.name] ?? null;
+        if (dedupeKey && events.some((e) => e.deviceId === deviceId && e.dedupeKey === dedupeKey)) return;
+        events.push({ deviceId, name: event.name, props: structuredClone(event.props), dedupeKey, occurredAt: at.toISOString() });
+      },
+      async list(deviceId) {
+        return events
+          .filter((e) => e.deviceId === deviceId)
+          .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
+          .map(({ deviceId: _d, ...e }) => structuredClone(e));
       },
     },
   };
