@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 자동 생성 파일이에요. src/lib/brandMark.ts를 고친 뒤 npm run gen:icons를 돌리세요. 알림·진행 시트용 단색 아이콘. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="100"
-    android:viewportHeight="100">
-    <path
-        android:fillColor="@color/scrap_on_primary"
-        android:pathData="M50 82 C14 60 10 38 20 26 C30 15 45 18 50 30 C55 18 70 15 80 26 C90 38 86 60 50 82 Z" />
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.2917"
+        android:scaleY="0.2917"
+        android:translateX="-2.5833"
+        android:translateY="-3.75">
+        <path
+            android:fillColor="@color/scrap_on_primary"
+            android:pathData="M33.5 34H32A14 14 0 0 0 18 48V76A14 14 0 0 0 32 90H68A14 14 0 0 0 82 76V48A14 14 0 0 0 68 34H66.5A17 17 0 0 1 53 46.7V63A3 3 0 0 1 47 63V46.7A17 17 0 0 1 33.5 34ZM50 18A11.5 11.5 0 1 0 50 41A11.5 11.5 0 1 0 50 18Z" />
+    </group>
 </vector>

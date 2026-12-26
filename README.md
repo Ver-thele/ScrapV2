@@ -1,6 +1,6 @@
-# 스크랩 v2 — Team 2 MVP
+# 위시핀 (Wishpin)
 
-온라인 쇼핑몰에서 찜한 상품(패션·뷰티·식품·디지털·리빙·취미 등)을 링크·스크린샷·휴대폰 공유하기로 한곳에 모아 AI가 자동 분류하고, 일정에 맞춰 살 것을 골라 주는 웹앱과 안드로이드 앱입니다. 화면에 보이는 서비스 이름은 **Team 2 MVP**입니다.
+온라인 쇼핑몰에서 찜한 상품(패션·뷰티·식품·디지털·리빙·취미 등)을 링크·스크린샷·휴대폰 공유하기로 한곳에 모아 AI가 자동 분류하고, 일정에 맞춰 살 것을 골라 주는 웹앱과 안드로이드 앱입니다. 화면에 보이는 서비스 이름은 **위시핀**(영문 Wishpin)입니다. 저장소·패키지 이름은 처음 이름(스크랩 v2)을 그대로 씁니다.
 명세의 정본은 [docs/SPEC.md](docs/SPEC.md), 에이전트 규칙은 [CLAUDE.md](CLAUDE.md), 손 확인 항목은 [docs/CHECKLIST.md](docs/CHECKLIST.md)입니다.
 
 기술: Next.js 16 (App Router, TypeScript strict) · zod · Supabase(Postgres + Storage) · Vercel · vitest

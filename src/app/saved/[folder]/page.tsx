@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SavedView } from "@/components/SavedView";
+import { APP_NAME } from "@/lib/brand";
 import { extractorMode, getEnv } from "@/lib/env";
 import { folderLabel, parseFolder } from "@/lib/productView";
 import { getDeviceId } from "@/server/currentDevice";
@@ -12,7 +13,7 @@ type Props = { params: Promise<{ folder: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const folder = parseFolder((await params).folder);
-  return { title: folder ? `${folderLabel(folder)} · Team 2 MVP` : "Team 2 MVP" };
+  return { title: folder ? `${folderLabel(folder)} · ${APP_NAME}` : APP_NAME };
 }
 
 /**

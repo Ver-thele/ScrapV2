@@ -100,12 +100,12 @@ describe("NOTI-1 뭐 사지? 화면", () => {
 });
 
 describe("NOTI-4 탭 제목", () => {
-  it("NOTI-4 '(2) Team 2 MVP', 0이면 숫자 없음, 이미 붙은 숫자는 바꾼다", () => {
-    expect(titleWithCount("Team 2 MVP", 2)).toBe("(2) Team 2 MVP");
-    expect(titleWithCount("알림 · Team 2 MVP", 3)).toBe("(3) 알림 · Team 2 MVP");
-    expect(titleWithCount("(2) Team 2 MVP", 0)).toBe("Team 2 MVP");
-    expect(titleWithCount("(2) Team 2 MVP", 5)).toBe("(5) Team 2 MVP");
-    expect(titleWithCount("Team 2 MVP", 120)).toBe("(99+) Team 2 MVP");
+  it("NOTI-4 '(2) 위시핀', 0이면 숫자 없음, 이미 붙은 숫자는 바꾼다", () => {
+    expect(titleWithCount("위시핀", 2)).toBe("(2) 위시핀");
+    expect(titleWithCount("알림 · 위시핀", 3)).toBe("(3) 알림 · 위시핀");
+    expect(titleWithCount("(2) 위시핀", 0)).toBe("위시핀");
+    expect(titleWithCount("(2) 위시핀", 5)).toBe("(5) 위시핀");
+    expect(titleWithCount("위시핀", 120)).toBe("(99+) 위시핀");
   });
 });
 

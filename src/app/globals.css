@@ -78,11 +78,17 @@ a {
 }
 
 .wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
   font-weight: 700;
   white-space: nowrap;
 }
 
-.wordmark__accent {
+.wordmark__mark {
+  flex: none;
+  width: 1.05em;
+  height: 1.05em;
   color: var(--primary);
 }
 

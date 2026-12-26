@@ -1,5 +1,6 @@
 import type { InstallArt as ArtKind } from "@/lib/installGuide";
 import { APP_NAME } from "@/lib/brand";
+import { MARK_PATH, MARK_VIEWBOX } from "@/lib/brandMark";
 
 /**
  * INS 단계 그림: 단순화한 폰 화면. 실제 OS 화면을 흉내 내지 않고 "어디를 누르는지"만 보여 준다.
@@ -94,6 +95,15 @@ function ListBehind() {
   );
 }
 
+/** 우리 앱 아이콘 속 심벌 */
+function Mark({ cx, cy, size }: { cx: number; cy: number; size: number }) {
+  return (
+    <svg x={cx - size / 2} y={cy - size / 2} width={size} height={size} viewBox={MARK_VIEWBOX}>
+      <path d={MARK_PATH} fill="var(--on-primary)" />
+    </svg>
+  );
+}
+
 function ShareSheet({ label }: { label: string }) {
   const cells = [0, 1, 2, 3, 4, 5, 6, 7];
   return (
@@ -110,9 +120,7 @@ function ShareSheet({ label }: { label: string }) {
           <g key={i}>
             <circle cx={cx} cy={cy} r={7} fill={me ? "var(--primary)" : "var(--thumb)"} />
             {me ? (
-              <Label x={cx} y={cy + 0.5} fill="var(--on-primary)" size={7} weight={700}>
-                2
-              </Label>
+              <Mark cx={cx} cy={cy} size={8} />
             ) : null}
             {me ? <Hl x={cx - 9} y={cy - 9} w={18} h={26} r={6} /> : <Bar x={cx - 6} y={cy + 10} w={12} />}
           </g>
@@ -203,6 +211,7 @@ const SCENES: Record<ArtKind, () => React.ReactNode> = {
         return (
           <g key={i}>
             <circle cx={L + 12} cy={y + 8} r={6} fill={me ? "var(--primary)" : "var(--thumb)"} />
+            {me ? <Mark cx={L + 12} cy={y + 8} size={7} /> : null}
             {me ? (
               <Label x={L + 21} y={y + 8} anchor="start" fill="var(--text)" size={6}>
                 {APP_NAME}

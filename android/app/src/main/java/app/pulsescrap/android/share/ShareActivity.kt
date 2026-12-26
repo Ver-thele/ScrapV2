@@ -26,7 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * SPEC §14 NAT-5 공유 받기: 쇼핑 앱 → 공유 → 스크랩. 투명 창에 진행 시트를 띄우고 IngestPipeline으로 담는다.
+ * SPEC §14 NAT-5 공유 받기: 쇼핑 앱 → 공유 → 위시핀. 투명 창에 진행 시트를 띄우고 IngestPipeline으로 담는다.
  * 쿠팡처럼 서버가 못 읽는 링크는 시트 뒤의 숨은 WebView로 읽는다(PAGE-3).
  * 작업 중에 닫으면(뒤로·바깥) 창만 뒤로 보내고 끝까지 진행한 뒤 결과를 알림으로 알린다.
  */

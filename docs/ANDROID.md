@@ -66,6 +66,7 @@
 
 - 빌드: `JAVA_HOME="C:\Program Files\Android\Android Studio1\jbr"`, `cd android && ./gradlew testDebugUnitTest assembleDebug`
 - 로컬 서버에 붙이기(디버그만): `android/local.properties`에 `scrap.baseUrl=http://localhost:3000`, `adb reverse tcp:3000 tcp:3000`
+- 심벌이 바뀌면: `npm run gen:icons`(테스트 BRAND-3이 어긋남을 잡아요)
 - 토큰이 바뀌면: `npm run gen:android-tokens`(테스트 NAT-T1이 어긋남을 잡아요)
 
 ## 릴리스 서명 키 (One-way door, SPEC §2)

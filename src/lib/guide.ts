@@ -1,3 +1,4 @@
+import { APP_NAME } from "./brand";
 import { TRASH_DAYS } from "./trash";
 
 /**
@@ -71,7 +72,7 @@ const ADD_WEB = [
 ];
 
 const ADD_APP = [
-  { label: "공유", text: "쇼핑 앱에서 [공유]를 누르고 Team 2 MVP를 골라요." },
+  { label: "공유", text: `쇼핑 앱에서 [공유]를 누르고 ${APP_NAME}을 골라요.` },
   { label: "입력창", text: "화면 아래 입력창에 링크를 붙여 넣거나 스크린샷을 골라요." },
   { label: "자동 담기", text: "설정에서 스크린샷 자동 담기를 켜면 스크린샷을 찍을 때 담을지 물어봐요." },
 ];

@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import { getDeviceId } from "@/server/currentDevice";
 import { describeError } from "@/server/http";
 import { resolveShare, shareErrorTarget } from "./resolveShare";
@@ -10,16 +11,16 @@ export const maxDuration = 300;
 const PAGE_HEAD = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#F5F6F8">
-<title>업로드 중 · Team 2 MVP</title>
+<meta name="theme-color" content="#F2F4F6">
+<title>업로드 중 · ${APP_NAME}</title>
 <style>
-  html,body{margin:0;height:100%;background:#F5F6F8;color:#191F28;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+  html,body{margin:0;height:100%;background:#F2F4F6;color:#191F28;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
   .dim{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(25,31,40,.35)}
   .pop{width:min(280px,80vw);padding:28px 24px;border-radius:20px;background:#FFFFFF;text-align:center;box-shadow:0 2px 12px rgba(25,31,40,.06)}
-  .spin{width:36px;height:36px;margin:0 auto 16px;border:3px solid #EFEDFD;border-top-color:#6C5CE7;border-radius:50%;animation:s .9s linear infinite}
+  .spin{width:36px;height:36px;margin:0 auto 16px;border:3px solid #EAF0FD;border-top-color:#2F6FED;border-radius:50%;animation:s .9s linear infinite}
   @keyframes s{to{transform:rotate(360deg)}}
   h1{margin:0 0 8px;font-size:18px}
-  p{margin:0;font-size:14px;line-height:1.5;color:#6B7684}
+  p{margin:0;font-size:14px;line-height:1.5;color:#636E7B}
 </style></head>
 <body><div class="dim" role="alertdialog" aria-live="polite" aria-label="업로드 중">
 <div class="pop"><div class="spin"></div><h1>업로드 중…</h1>
