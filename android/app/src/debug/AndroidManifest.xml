@@ -5,6 +5,6 @@
         <activity
             android:name=".debug.DiagnosticActivity"
             android:exported="true"
-            android:label="스크랩 진단" />
+            android:label="위시핀 진단" />
     </application>
 </manifest>

@@ -80,11 +80,11 @@ describe("서버 컴포넌트 경계", () => {
 });
 
 describe("§4 기기 코드는 설정 밖에서 보이지 않는다", () => {
-  it("셸·내비에는 코드가 없고 서비스명은 'Team 2 MVP'", async () => {
+  it("셸·내비에는 코드가 없고 서비스명은 '위시핀'(BRAND-1)", async () => {
     const { AppShell } = await import("@/components/AppShell");
     const html = renderToStaticMarkup(createElement(AppShell, null, "본문"));
     expect(html).not.toContain(CODE);
-    expect(html).toMatch(/Team.*2.*MVP/);
+    expect(html).toContain("위시핀");
     expect(html).not.toContain("스크랩");
   });
 

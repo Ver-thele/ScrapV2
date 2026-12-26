@@ -59,7 +59,7 @@ class DiagnosticActivity : ComponentActivity() {
             setContent {
                 ScrapTheme {
                     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(16.dp)) {
-                        Text("스크랩 진단 (G1)", style = MaterialTheme.typography.titleLarge)
+                        Text("위시핀 진단 (G1)", style = MaterialTheme.typography.titleLarge)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { probeSession() }) { Text("a 세션") }
                             Button(onClick = { probePage("https://link.coupang.com/a/", false) }) { Text("b 쿠팡") }

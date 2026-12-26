@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import { parseInstallParam } from "@/lib/installGuide";
 
 /**
@@ -74,7 +75,7 @@ const COPY = {
     { label: "아이폰", text: "설정에 있는 단축어를 추가하면 공유 버튼 한 번으로 담을 수 있어요." },
   ],
   addApp: [
-    { label: "공유", text: "쇼핑 앱에서 [공유]를 누르고 Team 2 MVP를 고르면 바로 담겨요." },
+    { label: "공유", text: `쇼핑 앱에서 [공유]를 누르고 ${APP_NAME}을 고르면 바로 담겨요.` },
     { label: "입력창", text: "화면 아래에 링크를 붙여 넣거나 스크린샷을 골라도 돼요." },
   ],
   menusTitle: "메뉴는 네 개예요",
