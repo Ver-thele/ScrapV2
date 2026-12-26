@@ -16,7 +16,7 @@ describe("§8.10 INS 휴대폰 설치 안내: 단계 데이터", () => {
     expect(ANDROID_STEPS.map((s) => s.id)).toEqual(["get", "download", "source", "install", "share", "watch", "usage"]);
     expect(ANDROID_STEPS.filter((s) => s.optional).map((s) => s.id)).toEqual(["watch", "usage"]);
     const text = ANDROID_STEPS.map((s) => `${s.title} ${s.body} ${s.tip ?? ""}`).join(" ");
-    for (const word of ["이 출처 허용", "무시하고 설치", "Team 2 MVP", "모두 허용", "사용 정보 접근", "알림"]) expect(text).toContain(word);
+    for (const word of ["이 출처 허용", "무시하고 설치", "위시핀", "모두 허용", "사용 정보 접근", "알림"]) expect(text).toContain(word);
   });
 
   it("INS-3 아이폰은 열기 → 단축어 추가 → 코드 붙여넣기 → 항상 허용 → 결과 5단계", () => {

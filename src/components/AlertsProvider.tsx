@@ -7,7 +7,7 @@ import { DATA_CHANGED_EVENT, fetchAlerts } from "@/lib/clientApi";
 /**
  * NOTI-2: GET /api/alerts 하나로 배지와 알림 화면을 같이 채운다(셸에 하나만 둔다).
  * NOTI-3: 앱을 열 때, 창이 다시 포커스될 때, 상품·알림·일정·정리 카드에서 무언가 바꿨을 때(DATA_CHANGED_EVENT) 다시 센다.
- * NOTI-4: 탭 제목 앞에 알림 배지 수를 붙인다 "(2) Team 2 MVP".
+ * NOTI-4: 탭 제목 앞에 알림 배지 수를 붙인다 "(2) 위시핀".
  */
 
 export type AlertsState = {

@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
 import type { DeviceCode } from "@/domain/device";
+import { APP_NAME } from "@/lib/brand";
 import { isDeviceCode, SID_COOKIE, sidCookieOptions } from "@/server/device";
 
 /** 지금 브라우저의 기기 코드. 없거나 형식이 틀리면 null(로그인은 기기 없이도 된다). */
@@ -32,4 +33,4 @@ export function isCrossSite(req: Request): boolean {
   }
 }
 
-export const CROSS_SITE_MESSAGE = "다른 사이트에서 온 요청은 받지 않아요. 스크랩 화면에서 다시 시도해 주세요.";
+export const CROSS_SITE_MESSAGE = `다른 사이트에서 온 요청은 받지 않아요. ${APP_NAME} 화면에서 다시 시도해 주세요.`;

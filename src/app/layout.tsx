@@ -28,6 +28,7 @@ const pretendard = localFont({
 
 export const metadata: Metadata = {
   title: APP_NAME,
+  applicationName: APP_NAME,
   description: APP_DESCRIPTION,
 };
 

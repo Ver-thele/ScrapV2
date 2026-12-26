@@ -1,5 +1,6 @@
 import { NO_LINK_MESSAGE, pickSharedUrl } from "@/app/share/pickSharedUrl";
 import { DeviceCodeSchema } from "@/domain/device";
+import { APP_NAME } from "@/lib/brand";
 import { describeError, json } from "@/server/http";
 import { getProductService } from "@/server/products";
 import { UserInputError } from "@/server/products/service";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 /** SPEC §6: 분석하는 라우트는 Vercel Hobby 최대. */
 export const maxDuration = 300;
 
-const WRONG_CODE_MESSAGE = "기기 코드가 맞지 않아요. Team 2 MVP 설정 화면에서 코드를 다시 복사해 주세요.";
+const WRONG_CODE_MESSAGE = `기기 코드가 맞지 않아요. ${APP_NAME} 설정 화면에서 코드를 다시 복사해 주세요.`;
 
 /** 단축어가 알림으로 보여 줄 수 있게 항상 HTTP 200. 형식은 One-way door(SPEC §2): {ok, name, category} | {ok: false, error}. */
 const fail = (error: string) => json({ ok: false, error });
