@@ -13,7 +13,7 @@ val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
-val prodBaseUrl = "https://scrap-v2-seven.vercel.app"
+val prodBaseUrl = "https://thewishpin.vercel.app"
 val debugBaseUrl = (localProps.getProperty("scrap.baseUrl") ?: prodBaseUrl).trimEnd('/')
 
 // 릴리스 서명(A3): 저장소 밖 키. keystore.properties가 없으면 릴리스는 서명하지 않는다.
