@@ -12,10 +12,13 @@ export const EVENT_BODY_MAX_BYTES = 2048;
 export const SaveChannelSchema = z.enum(["web", "app", "share", "ios"]);
 export type SaveChannel = z.infer<typeof SaveChannelSchema>;
 
-/** LOG-5 판매 페이지를 연 곳: 사진 · 브랜드·이름·가격 · ⋯ 메뉴의 '쇼핑몰에서 보기'. */
-export const ShopOpenedFromSchema = z.enum(["photo", "info", "menu"]);
+/** LOG-5 판매 페이지를 연 곳: 상품 카드의 사진 · 브랜드·이름·가격 · ⋯ 메뉴, 그리고 '뭐 사지?'(alerts) · 정리 카드(cards). */
+export const ShopOpenedFromSchema = z.enum(["photo", "info", "menu", "alerts", "cards"]);
 
-/** LOG-6 상품 카드 버튼. */
+/** LOG-6 버튼을 누른 화면: 저장함의 상품 카드 · 정리 카드. */
+export const CardActionViewSchema = z.enum(["saved", "cards"]);
+
+/** LOG-6 상품 카드·정리 카드 버튼. */
 export const CardActionSchema = z.enum([
   "purchased",
   "dropped",
@@ -30,12 +33,27 @@ export const CardActionSchema = z.enum([
 ]);
 export type CardAction = z.infer<typeof CardActionSchema>;
 
-/** LOG-5·6 클라이언트가 보내는 이벤트(POST /api/events). 이 밖의 이름은 400. */
+/**
+ * LOG-5·6 클라이언트가 보내는 이벤트(POST /api/events). 이 밖의 이름은 400.
+ * productId·view는 배포 전에 열어 둔 화면이 보내지 않으므로 없어도 받는다. 새 코드는 TrackedEvent로 productId를 꼭 넣는다.
+ */
 export const ClientEventSchema = z.discriminatedUnion("name", [
-  z.strictObject({ name: z.literal("shop_opened"), props: z.strictObject({ from: ShopOpenedFromSchema }) }),
-  z.strictObject({ name: z.literal("card_action"), props: z.strictObject({ action: CardActionSchema }) }),
+  z.strictObject({
+    name: z.literal("shop_opened"),
+    props: z.strictObject({ from: ShopOpenedFromSchema, productId: z.uuid().optional() }),
+  }),
+  z.strictObject({
+    name: z.literal("card_action"),
+    props: z.strictObject({
+      action: CardActionSchema,
+      view: CardActionViewSchema.optional(),
+      productId: z.uuid().optional(),
+    }),
+  }),
 ]);
 export type ClientEvent = z.infer<typeof ClientEventSchema>;
+/** 화면이 보내는 이벤트. LOG-13을 셀 수 있게 상품 번호가 꼭 있어야 한다. */
+export type TrackedEvent = ClientEvent & { props: { productId: string } };
 
 /** LOG-10·11 어떤 상품의 어떤 알림인지. 상품 번호만 남긴다(링크·이름은 넣지 않는다). */
 const EmailAlertPropsSchema = z.strictObject({ productId: z.uuid(), kind: EmailAlertKindSchema });
@@ -50,6 +68,7 @@ export const ServerEventSchema = z.discriminatedUnion("name", [
       channel: SaveChannelSchema,
       kind: z.enum(["link", "screenshot"]),
       restored: z.boolean(),
+      productId: z.uuid(),
     }),
   }),
   z.strictObject({ name: z.literal("email_sent"), props: EmailAlertPropsSchema }),

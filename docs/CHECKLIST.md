@@ -457,3 +457,13 @@ DB 마이그레이션은 없다. 안드로이드 이름·아이콘은 새 APK부
 - [ ] 지메일의 [수신거부] 버튼으로도 꺼진다
 - [ ] events에 email_sent·email_clicked·email_unsubscribed가 쌓이고, docs/METRICS.md의 이메일 쿼리가 오류 없이 돈다
 - [ ] 다음 날 9시대에 Vercel 로그에 `[email] 대상 …명`이 찍힌다
+
+## M16 다시 꺼낸 상품 수 (§8.12 LOG-13)
+
+DB 마이그레이션은 없다.
+- [ ] 새로 담으면 product_saved에 productId가 있고, 그 상품의 사진·이름·별·샀어요를 누른 기록에도 같은 productId가 있다
+- [ ] '뭐 사지?'에서 상품을 누르면 shop_opened(from alerts)가 쌓이고 쇼핑몰 페이지는 평소처럼 열린다
+- [ ] 정리 카드에서 밀기·버튼·←/→ 키로 정하면 card_action(view cards)이 한 번에 한 줄만 쌓이고, 되돌리기는 undo로 쌓인다
+- [ ] 정리 카드의 '상품 페이지 열기'를 누르면 shop_opened(from cards)가 쌓인다
+- [ ] 어제 담은 상품을 누르면 docs/METRICS.md의 '다시 꺼낸 상품 수'가 1 늘고, 같은 상품을 또 눌러도 그대로다. 오늘 담은 상품을 누르면 늘지 않는다
+- [ ] 이메일 알림을 켠 뒤, 메일을 받은 상품의 판매 페이지를 열면 docs/METRICS.md의 '메일을 받고 7일 안에 다시 꺼낸 상품'이 1 는다

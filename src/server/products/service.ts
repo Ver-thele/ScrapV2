@@ -195,6 +195,7 @@ export function createProductService(deps: ProductServiceDeps): ProductService {
       channel: deps.channel ?? "web",
       kind: result.product.source === "screenshot" ? "screenshot" : "link",
       restored: result.notice === "restored",
+      productId: result.product.id,
     } as const;
     deferEvents(async () => {
       try {

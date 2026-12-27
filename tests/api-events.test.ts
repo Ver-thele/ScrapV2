@@ -44,6 +44,18 @@ describe("§8.12 POST /api/events", () => {
     expect((await list()).map((e) => e.props)).toEqual([{ action: "purchased" }]);
   });
 
+  it("LOG-5·LOG-6 상품 번호와 누른 화면을 함께 남긴다", async () => {
+    const productId = randomUUID();
+    const bodies = [
+      { name: "shop_opened", props: { from: "alerts", productId } },
+      { name: "shop_opened", props: { from: "cards", productId } },
+      { name: "card_action", props: { action: "purchased", view: "cards", productId } },
+      { name: "card_action", props: { action: "must_buy_on", view: "saved", productId } },
+    ];
+    for (const body of bodies) expect((await (await events()).POST(post(body))).status).toBe(204);
+    expect((await list()).map((e) => e.props)).toEqual(bodies.map((b) => b.props));
+  });
+
   it("LOG-8 모르는 이름·서버 전용 이름·모르는 props는 400(한국어 문장), 남기지 않는다", async () => {
     const route = await events();
     for (const body of [
@@ -52,6 +64,8 @@ describe("§8.12 POST /api/events", () => {
       { name: "signed_up", props: {} },
       { name: "card_action", props: { action: "fly" } },
       { name: "shop_opened", props: { from: "photo", url: "https://a.com" } },
+      { name: "shop_opened", props: { from: "photo", productId: "https://a.com" } },
+      { name: "card_action", props: { action: "menu", view: "nowhere" } },
       "not json",
     ]) {
       const res = await route.POST(post(body));

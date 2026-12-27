@@ -50,7 +50,7 @@ export function ProductCard(props: {
   const patch = (kind: NonNullable<CardBusy>, body: ProductPatch) =>
     run(kind, async () => onChanged(await patchProduct(p.id, body)));
   /** LOG-6 사용 지표: 상품 카드 버튼을 눌렀다. */
-  const act = (action: CardAction) => track({ name: "card_action", props: { action } });
+  const act = (action: CardAction) => track({ name: "card_action", props: { action, view: "saved", productId: p.id } });
 
   const photo = (
     <>
@@ -102,7 +102,7 @@ export function ProductCard(props: {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`${p.name} 상품 페이지 새 탭으로 열기`}
-            onClick={() => track({ name: "shop_opened", props: { from: "photo" } })}
+            onClick={() => track({ name: "shop_opened", props: { from: "photo", productId: p.id } })}
           >
             {photo}
           </a>
@@ -133,7 +133,7 @@ export function ProductCard(props: {
             href={p.url}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => track({ name: "shop_opened", props: { from: "info" } })}
+            onClick={() => track({ name: "shop_opened", props: { from: "info", productId: p.id } })}
           >
             {info}
             <span className="visually-hidden"> 쇼핑몰에서 보기(새 탭)</span>

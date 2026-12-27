@@ -8,6 +8,7 @@ import { addTrigger, deleteTrigger, dismissAlert, setTriggerDate, setTriggerDism
 import { formatKst, todayKst } from "@/lib/kst";
 import { currentPrice, won } from "@/lib/productView";
 import { NO_DATE_MESSAGE, NOTIFY_DAYS_BEFORE, savedText } from "@/lib/schedule";
+import { track } from "@/lib/track";
 import { useAlerts } from "./AlertsProvider";
 import { CalendarIcon, StarIcon } from "./icons";
 import { CategoryIcon } from "./CategoryArt";
@@ -211,10 +212,16 @@ function Thumb({ product: p, size }: { product: Product; size: "sm" | "md" }) {
   );
 }
 
-/** 링크 상품이면 원래 페이지를 새 탭으로(CARD-1과 같다). */
+/** 링크 상품이면 원래 페이지를 새 탭으로(CARD-1과 같다). 누르면 LOG-5 shop_opened를 남긴다. */
 function ProductLink({ product: p, className, children }: { product: Product; className: string; children: React.ReactNode }) {
   return p.url ? (
-    <a className={className} href={p.url} target="_blank" rel="noopener noreferrer">
+    <a
+      className={className}
+      href={p.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={() => track({ name: "shop_opened", props: { from: "alerts", productId: p.id } })}
+    >
       {children}
     </a>
   ) : (
