@@ -35,7 +35,7 @@ npm run dev                    # http://localhost:3000
 | `EXTRACTOR` | | `mock`이면 키가 있어도 데모 모드 |
 | `LIMIT_PER_DEVICE` / `LIMIT_GLOBAL` | | 하루(KST) 분석 횟수. 기본 40 / 400 |
 | `NEXT_PUBLIC_IOS_SHORTCUT_URL` | | 아이폰 단축어 iCloud 링크(S4) |
-| `SMTP_USER` / `SMTP_PASS` / `CRON_SECRET` | | 이메일 알림(docs/EMAIL.md). 하나라도 없으면 알림만 꺼짐 |
+| `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` / `CRON_SECRET` | | 이메일 알림(docs/EMAIL.md). 하나라도 없으면 알림만 꺼짐 |
 | `SITE_URL` | | 메일 링크에 쓰는 배포 주소. 비우면 Vercel이 주는 주소 |
 
 키는 `.env.local`과 Vercel 환경변수에만 둡니다. 채팅·커밋·스크린샷에 넣지 마세요.
