@@ -88,6 +88,55 @@ group by 1
 order by 1 desc;
 ```
 
+## KPI: 3일 후 다시 꺼낸 사용자 비율(LOG-14)
+
+그 주에 상품을 저장한 사용자 가운데, 그 상품을 저장 3~9일 뒤에 다시 꺼낸(LOG-13과 같은 기준) 사용자 비율. 여러 번 눌러도 한 명이다.
+- 3~9일은 딱 7일이라 저장한 요일과 상관없이 모든 요일이 한 번씩 들어간다.
+- `확정`이 false인 주는 아직 다시 꺼낼 시간이 남아 있어 비율이 더 오를 수 있다. 주끼리 비교할 때는 true인 주만 본다.
+- 상품 번호가 남기 시작한 날(M16 배포)부터 저장한 상품만 센다. 첫 주는 배포한 날부터라 사용자가 적다.
+- 여러 주에 저장한 사용자는 주마다 센다. 주별 사용자 수를 더해도 전체 사용자 수가 아니다.
+
+```sql
+with saved as (
+  -- 처음 저장한 날. 영구 삭제된 상품은 product_saved 기록으로 안다
+  select person, product_id, (min(at) at time zone 'Asia/Seoul')::date as saved_on
+  from (
+    select coalesce(d.merged_into, p.device_id) as person, p.id::text as product_id, p.created_at as at
+    from products p join devices d on d.id = p.device_id
+    union all
+    select coalesce(d.merged_into, e.device_id), e.props->>'productId', e.occurred_at
+    from events e join devices d on d.id = e.device_id
+    where e.name = 'product_saved' and e.props ? 'productId'
+  ) s
+  group by person, product_id
+),
+start as (
+  -- 상품 번호가 남기 시작한 날
+  select (min(occurred_at) at time zone 'Asia/Seoul')::date as day
+  from events
+  where name = 'product_saved' and props ? 'productId'
+),
+revisit as (
+  select distinct s.person, s.product_id
+  from events e
+  join devices d on d.id = e.device_id
+  join saved s on s.person = coalesce(d.merged_into, e.device_id) and s.product_id = e.props->>'productId'
+  where (e.name = 'shop_opened'
+         or (e.name = 'card_action' and e.props->>'action' in ('purchased', 'dropped', 'must_buy_on')))
+    and (e.occurred_at at time zone 'Asia/Seoul')::date - s.saved_on between 3 and 9
+)
+select date_trunc('week', s.saved_on)::date                                    as 저장한_주,
+       count(distinct s.person)                                                as 저장한_사용자,
+       count(distinct r.person)                                                as 다시_꺼낸_사용자,
+       round(100.0 * count(distinct r.person) / count(distinct s.person), 1)   as 비율,
+       (now() at time zone 'Asia/Seoul')::date > date_trunc('week', s.saved_on)::date + 15 as 확정
+from saved s
+join start on s.saved_on >= start.day
+left join revisit r on r.person = s.person and r.product_id = s.product_id
+group by date_trunc('week', s.saved_on)
+order by 1 desc;
+```
+
 ## 한눈에(누적)
 
 ```sql
