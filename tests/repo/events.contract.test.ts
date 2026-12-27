@@ -20,7 +20,7 @@ async function device(repo: Repo) {
   return id;
 }
 
-const saved = { name: "product_saved", props: { channel: "web", kind: "link", restored: false } } as const;
+const saved = { name: "product_saved", props: { channel: "web", kind: "link", restored: false, productId: randomUUID() } } as const;
 
 describe.each(impls)("repo 계약: events (%s)", (_name, make) => {
   it("LOG-4 기록한 이벤트를 오래된 순으로 읽는다(도메인 스키마 통과)", async () => {

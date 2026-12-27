@@ -162,7 +162,7 @@ export function ProductMenuSheet(props: {
                 href={p.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => track({ name: "shop_opened", props: { from: "menu" } })}
+                onClick={() => track({ name: "shop_opened", props: { from: "menu", productId: p.id } })}
               >
                 <ExternalIcon size={20} />
                 <span>쇼핑몰에서 보기</span>

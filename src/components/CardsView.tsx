@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CardAction } from "@/domain/event";
 import type { Product } from "@/domain/product";
 import { fetchCards, patchProduct } from "@/lib/clientApi";
 import { currentPrice, won } from "@/lib/productView";
+import { track } from "@/lib/track";
 import { StarIcon } from "./icons";
 import { CategoryIcon } from "./CategoryArt";
 import { CardSkeleton } from "./SavedSkeleton";
@@ -23,6 +25,9 @@ const STATUS: Record<Dir, "purchased" | "dropped"> = { right: "purchased", left:
 const FLY_MS = 220;
 const UNDO_MS = 5000;
 const TICK_MS = 30_000;
+
+/** LOG-6 사용 지표: 정리 카드에서 정했거나 되돌렸다. */
+const act = (p: Product, action: CardAction) => track({ name: "card_action", props: { action, view: "cards", productId: p.id } });
 
 /** 목적격 조사. 한글로 끝나면 받침에 따라 을/를, 그 밖(영문·숫자)은 "을". */
 export function eulReul(word: string): string {
@@ -80,6 +85,7 @@ export function CardsView() {
 
   const undo = useCallback(
     async (p: Product) => {
+      act(p, "undo");
       try {
         await patchProduct(p.id, { status: "saved" });
         setCards((c) => [p, ...c.filter((x) => x.id !== p.id)]);
@@ -94,6 +100,7 @@ export function CardsView() {
   const decide = useCallback(
     (dir: Dir) => {
       if (!top || leaving) return;
+      act(top, STATUS[dir]);
       setLeaving(dir);
       // 날아가는 애니메이션이 끝난 뒤 저장
       setTimeout(async () => {
@@ -278,7 +285,13 @@ export function CardsView() {
       )}
       {top?.url && (
         <p className="swipe-link">
-          <a className="text-btn" href={top.url} target="_blank" rel="noopener noreferrer">
+          <a
+            className="text-btn"
+            href={top.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => track({ name: "shop_opened", props: { from: "cards", productId: top.id } })}
+          >
             상품 페이지 열기
           </a>
         </p>

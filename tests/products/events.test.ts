@@ -60,7 +60,16 @@ describe("§8.12 사용 지표 — 담기", () => {
 
   it("LOG-4 스크린샷으로 담으면 kind: screenshot", async () => {
     await make("ios").addFromScreenshot(device, { filename: "a.png", mimeType: "image/png", data: new Uint8Array([1, 2, 3]) });
-    expect((await saves())[0]!.props).toEqual({ channel: "ios", kind: "screenshot", restored: false });
+    expect((await saves())[0]!.props).toMatchObject({ channel: "ios", kind: "screenshot", restored: false });
+  });
+
+  it("LOG-4 저장한 상품 번호를 남기고, 되살려도 같은 번호다", async () => {
+    const url = link();
+    const s = make();
+    const { product } = await s.addFromLink(device, url);
+    await s.moveToTrash(device, product.id);
+    await s.addFromLink(device, url);
+    expect((await saves()).map((e) => e.props.productId)).toEqual([product.id, product.id]);
   });
 
   it("LOG-4 이미 있는 상품(duplicate)은 세지 않는다", async () => {

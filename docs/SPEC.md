@@ -225,12 +225,13 @@ analysis_log                     -- 분석 횟수 제한
 - LOG-1 접속: Vercel Web Analytics(@vercel/analytics의 <Analytics />)로 방문·페이지뷰를 센다. 안드로이드 앱(WebView)도 같은 화면이라 함께 잡힌다. 외부 도구에는 기기 코드·이메일을 보내지 않는다.
 - LOG-2 guest_started: 계정이 없는 기기가 상품을 처음 저장할 때 한 번(dedupe_key guest_started). 첫 방문이 아니라 첫 저장이 '게스트 시작'이다.
 - LOG-3 signed_up: 가입에 성공하면 계정 저장함 기기로 한 번(dedupe_key signed_up).
-- LOG-4 product_saved {channel: web | app | share | ios, kind: link | screenshot, restored}: 새로 저장했거나 휴지통에서 되살렸을 때(restored: true). 이미 있는 상품(duplicate)은 세지 않는다. channel = /api/products(UA로 web·app) · /share · /api/ingest.
-- LOG-5 shop_opened {from: photo | info | menu}: 상품 카드에서 판매 페이지를 열 때(클라이언트).
-- LOG-6 card_action {action}: 상품 카드 버튼을 누를 때(클라이언트). action = purchased · dropped · undo · must_buy_on · must_buy_off · menu · refresh · set_end · set_link · delete.
+- LOG-4 product_saved {channel: web | app | share | ios, kind: link | screenshot, restored, productId}: 새로 저장했거나 휴지통에서 되살렸을 때(restored: true). 이미 있는 상품(duplicate)은 세지 않는다. channel = /api/products(UA로 web·app) · /share · /api/ingest.
+- LOG-5 shop_opened {from: photo | info | menu | alerts | cards, productId}: 판매 페이지를 열 때(클라이언트). photo·info·menu = 상품 카드, alerts = '뭐 사지?', cards = 정리 카드.
+- LOG-6 card_action {action, view: saved | cards, productId}: 상품 카드(saved) 버튼을 누르거나 정리 카드(cards)에서 정할 때·되돌릴 때(클라이언트). action = purchased · dropped · undo · must_buy_on · must_buy_off · menu · refresh · set_end · set_link · delete.
 - LOG-7 서버 이벤트(LOG-2~4)는 기록에 실패해도 담기·가입을 막지 않는다. 담기 이벤트는 응답 뒤에 기록한다(담기 속도). 클라이언트 이벤트(LOG-5·6)는 POST /api/events로 보내고 실패를 화면에 알리지 않는다.
-- LOG-8 이벤트 이름·props는 src/domain/event.ts의 zod 스키마만 받는다. props에 상품 링크·이메일·기기 코드를 넣지 않는다.
+- LOG-8 이벤트 이름·props는 src/domain/event.ts의 zod 스키마만 받는다. props에 상품 링크·이메일·기기 코드를 넣지 않는다(상품 번호 productId는 넣는다). 클라이언트 이벤트의 productId·view는 배포 전에 열어 둔 화면을 위해 없어도 받는다.
 - LOG-9 사용자 수는 coalesce(devices.merged_into, events.device_id)로 센다(계정으로 합친 기기는 한 사람). 집계 SQL은 docs/METRICS.md.
+- LOG-10 북극성 지표 '다시 꺼낸 상품 수': 저장한 다음 날(KST) 이후에 판매 페이지를 열었거나(shop_opened), 샀어요·포기했어요·무조건 살 것 켜기(card_action purchased·dropped·must_buy_on)를 누른 상품 수. 같은 상품은 한 번만 센다. 저장한 날은 처음 저장한 날이다(휴지통에서 되살려도 그대로). 무조건 살 것 끄기·되돌리기·메뉴·삭제 등은 세지 않는다. 상품 번호를 남기기 시작한 M15 배포 뒤부터 셀 수 있다.
 - 알림 지표는 이번 범위에서 뺐다. 이메일 알림을 만들 때 email_sent·email_clicked·email_unsubscribed를 같은 표에 더한다(§13).
 
 ## 9. API (모두 기기 범위. 다른 기기의 id는 404. 오류는 {error: 사용자에게 보여 줄 한국어 문장})
@@ -308,6 +309,7 @@ analysis_log                     -- 분석 횟수 제한
 - M12 링크 넣기·바꾸기(CARD-7, PATCH {url}) + 사용법 문구 다듬기
 - M13 사용 지표(§8.12 LOG-1~9): 0006_events, POST /api/events, Vercel Web Analytics, docs/METRICS.md
 - M14 서비스명 위시핀(Wishpin) + 아이콘·로고(§10.1 BRAND-1~3)
+- M15 북극성 지표 '다시 꺼낸 상품 수'(LOG-10): 이벤트에 상품 번호, '뭐 사지?'·정리 카드 기록, 집계 SQL
 - 스키마를 S0에서 다 만들어 두므로 S1 뒤의 S2·S3·S4는 브랜치를 나눠 동시에 해도 된다(셸·배지 파일만 조심).
 
 ## 13. 하지 않는 것
