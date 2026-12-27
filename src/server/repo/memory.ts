@@ -6,6 +6,7 @@ import type { Product } from "@/domain/product";
 import {
   AccountConflictError,
   DuplicateUrlError,
+  type EmailSend,
   IMAGE_NAME_RE,
   imageRouteFor,
   isOwnImagePath,
@@ -28,6 +29,19 @@ export function createMemoryRepo(): Repo {
   const mergedTo = new Map<string, string>(); // deviceId → 합쳐진 계정 저장함(devices.merged_into)
   const accounts = new Map<string, string>(); // userId → deviceId
   const events: (StoredEvent & { deviceId: string })[] = [];
+
+  const emailAlerts = new Map<string, { at: string | null; token: string }>(); // userId → accounts.email_alerts_*
+  const emailSends = new Map<string, EmailSend & { at: string; sentAt: string | null }>();
+
+  /** 계정 저장함 기기의 알림 설정. 계정이 아니면 null. */
+  const alertsOf = (deviceId: string) => {
+    for (const [userId, d] of accounts) {
+      if (d === deviceId) return emailAlerts.get(userId) ?? null;
+    }
+    return null;
+  };
+  /** email_sends.product_id는 on delete cascade: 영구 삭제된 상품의 발송 기록은 없는 것이다. */
+  const liveSends = () => [...emailSends.values()].filter((s) => products.has(s.productId));
 
   const own = (deviceId: string, id: string): Row | null => {
     const row = products.get(id);
@@ -131,6 +145,7 @@ export function createMemoryRepo(): Repo {
         if (existing) return existing;
         for (const [other, d] of accounts) if (d === deviceId && other !== userId) throw new AccountConflictError();
         accounts.set(userId, deviceId);
+        emailAlerts.set(userId, { at: null, token: randomUUID() });
         return deviceId;
       },
     },
@@ -320,6 +335,57 @@ export function createMemoryRepo(): Repo {
           .filter((e) => e.deviceId === deviceId)
           .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))
           .map(({ deviceId: _d, ...e }) => structuredClone(e));
+      },
+    },
+
+    emailAlerts: {
+      async isOn(deviceId) {
+        const row = alertsOf(deviceId);
+        return row ? row.at !== null : null;
+      },
+      async set(deviceId, on, now = new Date()) {
+        const row = alertsOf(deviceId);
+        if (!row || (row.at !== null) === on) return false;
+        row.at = on ? now.toISOString() : null;
+        return true;
+      },
+      async sends(deviceId) {
+        return liveSends()
+          .filter((s) => s.deviceId === deviceId)
+          .map(({ productId, kind, at }) => ({ productId, kind, at }));
+      },
+      async claim(deviceId, productId, kind, now = new Date()) {
+        if (!own(deviceId, productId)) return null;
+        if (liveSends().some((s) => s.productId === productId && s.kind === kind)) return null;
+        const id = randomUUID();
+        emailSends.set(id, { id, deviceId, productId, kind, at: now.toISOString(), sentAt: null });
+        return id;
+      },
+      async markSent(deviceId, sendId, now = new Date()) {
+        const row = emailSends.get(sendId);
+        if (row && row.deviceId === deviceId) row.sentAt = now.toISOString();
+      },
+      async release(deviceId, sendId) {
+        const row = emailSends.get(sendId);
+        if (row && row.deviceId === deviceId && row.sentAt === null) emailSends.delete(sendId);
+      },
+      async recipients() {
+        return [...accounts].flatMap(([userId, deviceId]) => {
+          const row = emailAlerts.get(userId);
+          return row && row.at !== null ? [{ deviceId, userId, offToken: row.token }] : [];
+        });
+      },
+      async findSend(sendId) {
+        const row = liveSends().find((s) => s.id === sendId);
+        return row ? { id: row.id, deviceId: row.deviceId, productId: row.productId, kind: row.kind } : null;
+      },
+      async offByToken(token) {
+        for (const [userId, row] of emailAlerts) {
+          if (row.token !== token || row.at === null) continue;
+          row.at = null;
+          return accounts.get(userId) ?? null;
+        }
+        return null;
       },
     },
   };

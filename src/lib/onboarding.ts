@@ -41,6 +41,8 @@ const AUTH_PATHS = ["/", "/login", "/signup", "/forgot-password", "/reset-passwo
 export function shouldShowOnboarding(storage: Storage | null, pathname: string, search = ""): boolean {
   if (pathname === "/share" || pathname.startsWith("/share/")) return false;
   if (AUTH_PATHS.includes(pathname)) return false;
+  // §8.13 알림 메일에서 온 화면은 상품을 보거나 알림을 끄러 온 것이라 막지 않는다
+  if (pathname === "/mail" || pathname.startsWith("/mail/")) return false;
   if (parseInstallParam(search)) return false;
   return !hasSeenOnboarding(storage);
 }

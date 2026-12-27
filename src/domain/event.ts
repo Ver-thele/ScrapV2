@@ -3,6 +3,7 @@
  * props에는 상품 링크·이메일·기기 코드를 넣지 않는다(LOG-8).
  */
 import { z } from "zod";
+import { EmailAlertKindSchema, EmailOffFromSchema } from "./emailAlert";
 
 /** LOG-8 POST /api/events 본문의 최대 크기(바이트). */
 export const EVENT_BODY_MAX_BYTES = 2048;
@@ -36,7 +37,10 @@ export const ClientEventSchema = z.discriminatedUnion("name", [
 ]);
 export type ClientEvent = z.infer<typeof ClientEventSchema>;
 
-/** LOG-2~4 서버가 기록하는 이벤트. */
+/** LOG-10·11 어떤 상품의 어떤 알림인지. 상품 번호만 남긴다(링크·이름은 넣지 않는다). */
+const EmailAlertPropsSchema = z.strictObject({ productId: z.uuid(), kind: EmailAlertKindSchema });
+
+/** LOG-2~4·10~12 서버가 기록하는 이벤트. */
 export const ServerEventSchema = z.discriminatedUnion("name", [
   z.strictObject({ name: z.literal("guest_started"), props: z.strictObject({}) }),
   z.strictObject({ name: z.literal("signed_up"), props: z.strictObject({}) }),
@@ -48,6 +52,9 @@ export const ServerEventSchema = z.discriminatedUnion("name", [
       restored: z.boolean(),
     }),
   }),
+  z.strictObject({ name: z.literal("email_sent"), props: EmailAlertPropsSchema }),
+  z.strictObject({ name: z.literal("email_clicked"), props: EmailAlertPropsSchema }),
+  z.strictObject({ name: z.literal("email_unsubscribed"), props: z.strictObject({ from: EmailOffFromSchema }) }),
 ]);
 export type ServerEvent = z.infer<typeof ServerEventSchema>;
 

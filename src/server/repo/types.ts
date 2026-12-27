@@ -1,5 +1,6 @@
 import type { Trigger } from "@/domain/alert";
 import type { Device, DeviceCode } from "@/domain/device";
+import type { EmailAlertKind } from "@/domain/emailAlert";
 import type { StoredEvent, UsageEvent } from "@/domain/event";
 import type { Category, Discount, ExtractedProduct, Product, ProductSource, ProductStatus } from "@/domain/product";
 
@@ -145,6 +146,35 @@ export interface EventRepo {
   list(deviceId: DeviceCode): Promise<StoredEvent[]>;
 }
 
+/** MAIL-6 알림을 켠 계정 하나. 이메일 주소는 여기 없다(AuthGateway.getEmail로 그때그때 읽는다). */
+export type EmailRecipient = { deviceId: DeviceCode; userId: string; offToken: string };
+/** email_sends 행 하나 = 상품 하나에 보낸(보내는 중인) 알림 하나. */
+export type EmailSend = { id: string; deviceId: DeviceCode; productId: string; kind: EmailAlertKind };
+
+/**
+ * 이메일 알림(accounts.email_alerts_*, email_sends, SPEC §8.13).
+ * recipients·findSend·offByToken은 예약 실행과 메일 링크에서 부른다. 그때는 요청한 기기가 없어서 deviceId를 받지 않는다
+ * (첫 인자 규칙의 예외). 번호와 토큰은 추측할 수 없는 uuid다.
+ */
+export interface EmailAlertRepo {
+  /** 이 기기가 계정 저장함이면 알림이 켜져 있는지, 계정이 아니면 null. */
+  isOn(deviceId: DeviceCode): Promise<boolean | null>;
+  /** 켜거나 끈다. 바뀌었으면 true, 이미 그 상태거나 계정이 아니면 false. */
+  set(deviceId: DeviceCode, on: boolean, now?: Date): Promise<boolean>;
+  /** 이 기기에 이미 보냈거나 보내는 중인 알림. at = 자리를 잡은 시각. */
+  sends(deviceId: DeviceCode): Promise<(Pick<EmailSend, "productId" | "kind"> & { at: string })[]>;
+  /** 보내기 전에 자리를 잡는다. 같은 상품·종류가 이미 있으면 null(보내지 않는다). */
+  claim(deviceId: DeviceCode, productId: string, kind: EmailAlertKind, now?: Date): Promise<string | null>;
+  markSent(deviceId: DeviceCode, sendId: string, now?: Date): Promise<void>;
+  /** 확실히 못 보냈을 때 자리를 비운다(다음 실행에서 다시 보낸다). 이미 보낸 것은 지우지 않는다. */
+  release(deviceId: DeviceCode, sendId: string): Promise<void>;
+  /** 알림을 켠 계정 전부. */
+  recipients(): Promise<EmailRecipient[]>;
+  findSend(sendId: string): Promise<EmailSend | null>;
+  /** MAIL-8 메일의 끄기 링크. 켜져 있던 알림을 껐으면 그 계정의 기기, 이미 꺼졌거나 모르는 토큰이면 null. */
+  offByToken(token: string): Promise<DeviceCode | null>;
+}
+
 export interface Repo {
   devices: DeviceRepo;
   accounts: AccountRepo;
@@ -154,6 +184,7 @@ export interface Repo {
   triggers: TriggerRepo;
   dismissals: AlertDismissalRepo;
   events: EventRepo;
+  emailAlerts: EmailAlertRepo;
 }
 
 /** last_seen_at 갱신 간격(SPEC §4 "하루 한 번이면 충분"). */

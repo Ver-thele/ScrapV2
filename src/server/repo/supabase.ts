@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createClient, type PostgrestError } from "@supabase/supabase-js";
 import { TriggerSchema, type Trigger } from "@/domain/alert";
 import type { Device } from "@/domain/device";
+import { EmailAlertKindSchema } from "@/domain/emailAlert";
 import { ONCE_PER_DEVICE, StoredEventSchema, type StoredEvent } from "@/domain/event";
 import { ProductSchema, type Product } from "@/domain/product";
 import {
@@ -14,6 +15,7 @@ import {
   LAST_SEEN_INTERVAL_MS,
   RepoError,
   UUID_RE,
+  type EmailRecipient,
   type NewProduct,
   type Repo,
 } from "./types";
@@ -606,6 +608,117 @@ export function createSupabaseRepo(opts: { url: string; serviceRoleKey: string }
             { onConflict: "device_id,alert_key", ignoreDuplicates: true },
           );
         if (error) fail("dismissals.add", error);
+      },
+    },
+
+    emailAlerts: {
+      async isOn(deviceId) {
+        const { data, error } = await db
+          .from("accounts")
+          .select("email_alerts_at")
+          .eq("device_id", deviceId)
+          .maybeSingle<{ email_alerts_at: string | null }>();
+        if (error) fail("emailAlerts.isOn", error);
+        return data ? data.email_alerts_at !== null : null;
+      },
+      async set(deviceId, on, now = new Date()) {
+        // 지금 상태가 반대일 때만 바꾼다: 켠 시각을 덮어쓰지 않고, 끄기를 두 번 세지 않는다
+        const q = db
+          .from("accounts")
+          .update({ email_alerts_at: on ? now.toISOString() : null })
+          .eq("device_id", deviceId);
+        const { data, error } = await (on ? q.is("email_alerts_at", null) : q.not("email_alerts_at", "is", null))
+          .select("device_id")
+          .maybeSingle<{ device_id: string }>();
+        if (error) fail("emailAlerts.set", error);
+        return data !== null;
+      },
+      async sends(deviceId) {
+        const { data, error } = await db
+          .from("email_sends")
+          .select("product_id, kind, created_at")
+          .eq("device_id", deviceId)
+          .order("created_at", { ascending: false })
+          .returns<{ product_id: string; kind: string; created_at: string }[]>();
+        if (error) fail("emailAlerts.sends", error);
+        return (data ?? []).map((r) => ({
+          productId: r.product_id,
+          kind: EmailAlertKindSchema.parse(r.kind),
+          at: new Date(r.created_at).toISOString(),
+        }));
+      },
+      async claim(deviceId, productId, kind, now = new Date()) {
+        if (!UUID_RE.test(productId)) return null;
+        const { data, error } = await db
+          .from("email_sends")
+          .upsert(
+            { device_id: deviceId, product_id: productId, kind, created_at: now.toISOString() },
+            { onConflict: "product_id,kind", ignoreDuplicates: true },
+          )
+          .select("id")
+          .maybeSingle<{ id: string }>();
+        // 23503: 고르는 사이에 상품이 영구 삭제됐다
+        if (error?.code === "23503") return null;
+        if (error) fail("emailAlerts.claim", error);
+        return data?.id ?? null;
+      },
+      async markSent(deviceId, sendId, now = new Date()) {
+        const { error } = await db
+          .from("email_sends")
+          .update({ sent_at: now.toISOString() })
+          .eq("device_id", deviceId)
+          .eq("id", sendId);
+        if (error) fail("emailAlerts.markSent", error);
+      },
+      async release(deviceId, sendId) {
+        const { error } = await db
+          .from("email_sends")
+          .delete()
+          .eq("device_id", deviceId)
+          .eq("id", sendId)
+          .is("sent_at", null);
+        if (error) fail("emailAlerts.release", error);
+      },
+      async recipients() {
+        // Supabase는 한 번에 1,000행까지만 준다
+        const page = 1000;
+        const out: EmailRecipient[] = [];
+        for (let from = 0; ; from += page) {
+          const { data, error } = await db
+            .from("accounts")
+            .select("user_id, device_id, email_alerts_token")
+            .not("email_alerts_at", "is", null)
+            .order("user_id", { ascending: true })
+            .range(from, from + page - 1)
+            .returns<{ user_id: string; device_id: string; email_alerts_token: string }[]>();
+          if (error) fail("emailAlerts.recipients", error);
+          const rows = data ?? [];
+          out.push(...rows.map((r) => ({ userId: r.user_id, deviceId: r.device_id, offToken: r.email_alerts_token })));
+          if (rows.length < page) return out;
+        }
+      },
+      async findSend(sendId) {
+        if (!UUID_RE.test(sendId)) return null;
+        const { data, error } = await db
+          .from("email_sends")
+          .select("id, device_id, product_id, kind")
+          .eq("id", sendId)
+          .maybeSingle<{ id: string; device_id: string; product_id: string; kind: string }>();
+        if (error) fail("emailAlerts.findSend", error);
+        if (!data) return null;
+        return { id: data.id, deviceId: data.device_id, productId: data.product_id, kind: EmailAlertKindSchema.parse(data.kind) };
+      },
+      async offByToken(token) {
+        if (!UUID_RE.test(token)) return null;
+        const { data, error } = await db
+          .from("accounts")
+          .update({ email_alerts_at: null })
+          .eq("email_alerts_token", token)
+          .not("email_alerts_at", "is", null)
+          .select("device_id")
+          .maybeSingle<{ device_id: string }>();
+        if (error) fail("emailAlerts.offByToken", error);
+        return data?.device_id ?? null;
       },
     },
   };
