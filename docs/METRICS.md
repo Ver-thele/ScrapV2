@@ -90,11 +90,12 @@ order by 1 desc;
 
 ## KPI: 3일 후 다시 꺼낸 사용자 수(LOG-14)
 
-상품을 저장하고 3일이 지난 뒤(KST 날짜 차이 3일 이상) 그 상품을 한 번이라도 다시 꺼낸(LOG-13과 같은 기준) 사용자 수. 기한 없이 처음부터 지금까지 누적으로 센다.
-- 여러 번 누르거나 여러 상품을 눌러도 한 명이다.
+상품을 저장하고 3일이 지난 뒤(KST 날짜 차이 3일 이상) 그 상품을 한 번이라도 다시 꺼낸(LOG-13과 같은 기준) 사용자 수. 상품을 저장한 주별(월요일 시작)로 나누고, 주마다 기한 없이 지금까지 누적으로 센다.
+- 누른 주가 아니라 저장한 주에 들어간다. 12월 첫 주에 저장한 상품을 2월에 눌러도 12월 첫 주의 숫자가 는다.
+- 같은 주에 저장한 상품이면 여러 번 누르거나 여러 상품을 눌러도 한 명이다. 다른 주에 저장한 상품도 다시 꺼내면 그 주에도 센다. 그래서 주별 숫자를 더해도 전체 사용자 수가 아니다.
 - 3일 뒤면 언제 눌러도 들어간다. 10일 뒤든 두 달 뒤든 같다.
-- 누적이라 시간이 지나면 늘기만 한다. 늘어난 폭을 보려면 날짜를 정해 두고 값을 적어 비교한다.
-- LOG-13처럼 상품 번호가 남기 시작한 M16 배포 뒤에 누른 기록만 센다. 저장은 그 전에 했어도 된다.
+- 지난 주의 숫자도 계속 늘 수 있다. 오래된 주일수록 누를 시간이 길었으니 주끼리 비교할 때 주의한다.
+- LOG-13처럼 상품 번호가 남기 시작한 M16 배포 뒤에 누른 기록만 센다. 저장은 그 전에 했어도 되지만, 배포 전에 누른 기록이 빠져 그 주들은 실제보다 적게 나온다.
 
 ```sql
 with saved as (
@@ -109,14 +110,22 @@ with saved as (
     where e.name = 'product_saved' and e.props ? 'productId'
   ) s
   group by person, product_id
+),
+revisit as (
+  select distinct s.person, s.product_id
+  from events e
+  join devices d on d.id = e.device_id
+  join saved s on s.person = coalesce(d.merged_into, e.device_id) and s.product_id = e.props->>'productId'
+  where (e.name = 'shop_opened'
+         or (e.name = 'card_action' and e.props->>'action' in ('purchased', 'dropped', 'must_buy_on')))
+    and (e.occurred_at at time zone 'Asia/Seoul')::date - s.saved_on >= 3
 )
-select count(distinct s.person) as 다시_꺼낸_사용자
-from events e
-join devices d on d.id = e.device_id
-join saved s on s.person = coalesce(d.merged_into, e.device_id) and s.product_id = e.props->>'productId'
-where (e.name = 'shop_opened'
-       or (e.name = 'card_action' and e.props->>'action' in ('purchased', 'dropped', 'must_buy_on')))
-  and (e.occurred_at at time zone 'Asia/Seoul')::date - s.saved_on >= 3;
+select date_trunc('week', s.saved_on)::date as 저장한_주,
+       count(distinct r.person)             as 다시_꺼낸_사용자
+from saved s
+left join revisit r on r.person = s.person and r.product_id = s.product_id
+group by 1
+order by 1 desc;
 ```
 
 ## 한눈에(누적)
