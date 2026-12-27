@@ -194,6 +194,58 @@ group by 1
 order by 1;
 ```
 
+## 이메일 알림: 메일을 받고 7일 안에 다시 꺼낸 상품
+
+메일을 받은 상품 가운데 발송 뒤 7일 안에 다시 꺼낸(LOG-13과 같은 기준) 상품 수와 비율. 메일의 [살지 정하기]를 누르지 않고 직접 들어와 다시 꺼낸 것도 센다.
+- 메일을 받지 않았어도 꺼냈을 상품이 섞여 있다. 메일 덕분이라고 단정하지 않는다.
+- 보낸 지 7일이 안 된 메일은 아직 다시 꺼낼 시간이 남아 있어 최근 비율은 낮게 나온다.
+- 한 상품이 두 종류를 모두 받았으면 종류마다 센다.
+
+```sql
+with saved as (
+  -- 처음 저장한 날. 영구 삭제된 상품은 product_saved 기록으로 안다
+  select person, product_id, (min(at) at time zone 'Asia/Seoul')::date as saved_on
+  from (
+    select coalesce(d.merged_into, p.device_id) as person, p.id::text as product_id, p.created_at as at
+    from products p join devices d on d.id = p.device_id
+    union all
+    select coalesce(d.merged_into, e.device_id), e.props->>'productId', e.occurred_at
+    from events e join devices d on d.id = e.device_id
+    where e.name = 'product_saved' and e.props ? 'productId'
+  ) s
+  group by person, product_id
+),
+mail as (
+  select coalesce(d.merged_into, e.device_id) as person, e.props->>'productId' as product_id,
+         e.props->>'kind' as kind, min(e.occurred_at) as sent_at
+  from events e join devices d on d.id = e.device_id
+  where e.name = 'email_sent'
+  group by 1, 2, 3
+),
+result as (
+  select m.kind, exists (
+    select 1
+    from events e
+    join devices d on d.id = e.device_id
+    join saved s on s.person = m.person and s.product_id = m.product_id
+    where coalesce(d.merged_into, e.device_id) = m.person
+      and e.props->>'productId' = m.product_id
+      and (e.name = 'shop_opened'
+           or (e.name = 'card_action' and e.props->>'action' in ('purchased', 'dropped', 'must_buy_on')))
+      and e.occurred_at > m.sent_at and e.occurred_at <= m.sent_at + interval '7 days'
+      and (e.occurred_at at time zone 'Asia/Seoul')::date > s.saved_on
+  ) as revisited
+  from mail m
+)
+select kind                                                               as 종류,
+       count(*)                                                           as 메일_받은_상품,
+       count(*) filter (where revisited)                                  as 다시_꺼낸_상품,
+       round(100.0 * count(*) filter (where revisited) / count(*), 1)     as 비율
+from result
+group by 1
+order by 1;
+```
+
 ## 이메일 알림을 켠 계정·끈 횟수
 
 ```sql
