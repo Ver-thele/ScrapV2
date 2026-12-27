@@ -14,12 +14,15 @@ Supabase 대시보드 → SQL Editor에서 돌린다. 날짜는 KST로 자른다
 | product_saved | 새로 저장, 휴지통에서 되살림 | channel(web·app·share·ios), kind(link·screenshot), restored, productId |
 | shop_opened | 판매 페이지 열기 | from(photo·info·menu·alerts·cards), productId |
 | card_action | 상품 카드·정리 카드 버튼 누르기 | action, view(saved·cards), productId |
+| email_sent | 알림 메일 발송(메일 한 통 = 상품 하나) | productId, kind(sale_ending·saved_reminder) |
+| email_clicked | 메일의 [살지 정하기] 누르기 | productId, kind |
+| email_unsubscribed | 이메일 알림 끄기 | from(mail·settings) |
 
-## 북극성 지표: 다시 꺼낸 상품 수(LOG-10)
+## 북극성 지표: 다시 꺼낸 상품 수(LOG-13)
 
 저장한 다음 날(KST) 이후에 판매 페이지를 열었거나 샀어요·포기했어요·무조건 살 것(켜기)을 누른 상품 수. 같은 상품은 한 번만 센다.
-- 상품 번호가 남기 시작한 M15 배포 뒤의 기록만 센다. 그 전 클릭은 어느 상품인지 알 수 없다.
-- M15 전에 저장했다가 영구 삭제한 상품은 저장한 날을 알 수 없어 빠진다.
+- 상품 번호가 남기 시작한 M16 배포 뒤의 기록만 센다. 그 전 클릭은 어느 상품인지 알 수 없다.
+- M16 전에 저장했다가 영구 삭제한 상품은 저장한 날을 알 수 없어 빠진다.
 - 누른 순간을 센다. 나중에 되돌려도 줄지 않는다.
 
 누적:
@@ -164,4 +167,40 @@ with u as (
 select count(distinct person) filter (where name = 'product_saved') as 저장한_사람,
        count(distinct person) filter (where name = 'shop_opened')   as 판매페이지_간_사람
 from u;
+```
+
+## 이메일 알림: 종류별 발송·클릭률·7일 안에 결정한 비율
+
+클릭은 상품·종류마다 한 번으로 센다. 결정 = 메일을 받은 상품이 지금 샀어요나 포기했어요 상태이고, 마지막으로 바뀐 때가 발송 뒤 7일 안(되돌리거나 나중에 고치면 달라져서 어림값이다).
+
+```sql
+with s as (
+  select e.props->>'productId' as pid, e.props->>'kind' as kind, min(e.occurred_at) as at
+  from events e where e.name = 'email_sent' group by 1, 2
+),
+c as (
+  select distinct props->>'productId' as pid, props->>'kind' as kind from events where name = 'email_clicked'
+)
+select s.kind                                                             as 종류,
+       count(*)                                                           as 발송,
+       count(c.pid)                                                       as 클릭한_메일,
+       round(100.0 * count(c.pid) / count(*), 1)                          as 클릭률,
+       count(*) filter (where p.status <> 'saved'
+                          and p.updated_at between s.at and s.at + interval '7 days') as 결정
+from s
+left join c on c.pid = s.pid and c.kind = s.kind
+left join products p on p.id::text = s.pid
+group by 1
+order by 1;
+```
+
+## 이메일 알림을 켠 계정·끈 횟수
+
+```sql
+select (select count(*) from accounts where email_alerts_at is not null)                          as 켠_계정,
+       (select count(*) from accounts)                                                            as 전체_계정,
+       count(*) filter (where props->>'from' = 'mail')                                            as 메일에서_끔,
+       count(*) filter (where props->>'from' = 'settings')                                        as 설정에서_끔
+from events
+where name = 'email_unsubscribed';
 ```

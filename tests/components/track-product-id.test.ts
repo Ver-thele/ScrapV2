@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Product } from "@/domain/product";
 
 /**
- * LOG-5·LOG-6·LOG-10: 화면에서 누르면 어느 상품인지 함께 보낸다.
+ * LOG-5·LOG-6·LOG-13: 화면에서 누르면 어느 상품인지 함께 보낸다.
  * DOM 없이 그리므로 JSX가 만든 a·button의 onClick을 모아 직접 부른다.
  */
 type Handler = { type: string; props: Record<string, unknown> };

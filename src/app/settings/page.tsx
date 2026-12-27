@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { CopyButton } from "@/components/CopyButton";
 import { InstallGuideButton } from "@/components/install/InstallGuideButton";
+import { EmailAlertsSwitch } from "@/components/EmailAlerts";
 import { ReplayOnboardingButton } from "@/components/Onboarding";
 import { LogoutButton } from "@/components/AuthForms";
 import { ScreenshotWatchCard } from "@/components/ScreenshotWatchCard";
@@ -11,12 +12,13 @@ import { isAndroidAppUserAgent } from "@/lib/nativeApp";
 import { TRASH_DAYS } from "@/lib/trash";
 import { getAccountService } from "@/server/auth";
 import { getDeviceId } from "@/server/currentDevice";
+import { emailAlertsReady, getEmailAlertService } from "@/server/email";
 
 export const metadata: Metadata = { title: `설정 · ${APP_NAME}` };
 export const dynamic = "force-dynamic";
 
 /**
- * SPEC §8.8 SET-1 설정: 계정(§4.1, 선택), (앱 안) 스크린샷 자동 담기, 아이폰 단축어 카드(§7.3), 안드로이드 앱 받기(§14),
+ * SPEC §8.8 SET-1 설정: 계정(§4.1, 선택), 이메일 알림(§8.13 MAIL-1, 로그인했을 때만), (앱 안) 스크린샷 자동 담기, 아이폰 단축어 카드(§7.3), 안드로이드 앱 받기(§14),
  * 사용법 다시 보기(ONB), 휴지통 바로가기. 기기 코드는 단축어 카드의 [코드 복사]에만 있다(글자로 보여 주지 않는다, SPEC §4).
  * 두 카드의 [설치 안내 보기]는 사이드바와 같은 단계 모달(INS)을 연다. 크롬 웹앱 설치는 안드로이드 모달 안에 있다(INS-7).
  * 안드로이드 앱 안(UA ScrapAndroid/)이면 앱 받기 대신 스크린샷 자동 담기 카드(SHOT-5)를 보여 준다.
@@ -25,6 +27,9 @@ export default async function SettingsPage() {
   const code = await getDeviceId();
   const inApp = isAndroidAppUserAgent((await headers()).get("user-agent"));
   const account = await getAccountService().status(code);
+  // 0007을 돌리기 전이거나 저장소가 잠시 안 되면 이 카드만 숨긴다
+  const emailAlerts =
+    account.signedIn && emailAlertsReady() ? await getEmailAlertService().status(code).catch(() => null) : null;
 
   return (
     <div className="page">
@@ -60,6 +65,18 @@ export default async function SettingsPage() {
           </>
         )}
       </section>
+
+      {emailAlerts ? (
+        <section className="card" aria-labelledby="email-alerts-title">
+          <h2 id="email-alerts-title" className="card__title">
+            이메일 알림
+          </h2>
+          <p className="card__desc">
+            할인이 곧 끝나는 상품과 담은 지 3일 된 상품을 위 이메일로 알려 드려요. 하루에 많아야 3통이에요.
+          </p>
+          <EmailAlertsSwitch initial={emailAlerts.enabled} />
+        </section>
+      ) : null}
 
       {inApp ? <ScreenshotWatchCard /> : null}
 
