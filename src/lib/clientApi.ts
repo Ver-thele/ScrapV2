@@ -10,6 +10,13 @@ import {
   type Trigger,
 } from "@/domain/alert";
 import {
+  EmailAlertsResponseSchema,
+  EmailClickResponseSchema,
+  EmailOffResponseSchema,
+  type EmailAlertsResponse,
+  type EmailClickResponse,
+} from "@/domain/emailAlert";
+import {
   AddProductResponseSchema,
   ErrorCodeSchema,
   OkResponseSchema,
@@ -206,4 +213,23 @@ export function resetPassword(tokenHash: string, password: string): Promise<Sign
 /** 로그아웃: 이 브라우저는 빈 새 저장함을 쓴다. */
 export function logOut(): Promise<void> {
   return request("/api/auth/logout", { method: "POST" }, (v) => void OkResponseSchema.parse(v));
+}
+
+// ─────────────────────────────────────────────────────────────
+// §8.13 이메일 알림
+// ─────────────────────────────────────────────────────────────
+
+/** MAIL-1 설정의 이메일 알림 스위치. */
+export function setEmailAlerts(enabled: boolean): Promise<EmailAlertsResponse> {
+  return request("/api/email/alerts", postJson({ enabled }), (v) => EmailAlertsResponseSchema.parse(v));
+}
+
+/** MAIL-7 메일의 [살지 정하기]로 들어왔을 때. */
+export function openFromEmail(id: string): Promise<EmailClickResponse> {
+  return request("/api/email/click", postJson({ id }), (v) => EmailClickResponseSchema.parse(v));
+}
+
+/** MAIL-8 메일의 끄기 링크. */
+export async function turnOffEmailAlerts(token: string): Promise<void> {
+  await request("/api/email/off", postJson({ token }), (v) => EmailOffResponseSchema.parse(v));
 }

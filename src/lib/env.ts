@@ -27,6 +27,16 @@ const EnvSchema = z
     NEXT_PUBLIC_IOS_SHORTCUT_URL: opt(z.url()),
     /** SPEC §14 안드로이드 앱 APK 받는 곳. 비어 있으면 설정의 '앱 받기' 카드가 "준비 중이에요" */
     NEXT_PUBLIC_ANDROID_APK_URL: opt(z.url()),
+    /**
+     * SPEC §8.13 이메일 알림. 선택 기능이라 값이 틀려도 사이트가 멈추지 않게 여기서는 형식을 보지 않는다.
+     * 다 맞게 들어 있는지는 emailAlertsConfig가 보고, 아니면 알림만 꺼진다(설정 카드도 예약 실행도 쉰다).
+     */
+    SMTP_USER: opt(z.string()),
+    SMTP_PASS: opt(z.string()),
+    CRON_SECRET: opt(z.string()),
+    /** 메일 링크에 쓰는 우리 주소. 비우면 Vercel이 주는 배포 주소를 쓴다. */
+    SITE_URL: opt(z.string()),
+    VERCEL_PROJECT_PRODUCTION_URL: opt(z.string()),
   })
   .superRefine((env, ctx) => {
     if (env.STORE !== "supabase") return;
@@ -81,4 +91,31 @@ export function getEnv(): Env {
 /** SPEC §2 Mock first: 키가 없거나 EXTRACTOR=mock이면 mock. */
 export function extractorMode(env: Env): ExtractorMode {
   return env.ANTHROPIC_API_KEY && env.EXTRACTOR !== "mock" ? "real" : "mock";
+}
+
+export type EmailAlertsConfig = { siteUrl: string; smtp: { user: string; pass: string } | null };
+
+/** 예약 실행 비밀값의 최소 길이. */
+export const CRON_SECRET_MIN = 16;
+
+function originOf(url: string | undefined): string | null {
+  try {
+    return url ? new URL(url).origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * SPEC §8.13 이메일 알림을 쓸 수 있는지. 값이 하나라도 없거나 틀리면 null.
+ * STORE=memory(로컬 개발)는 메일을 실제로 보내지 않아서 SMTP 값이 없어도 된다.
+ */
+export function emailAlertsConfig(env: Env): EmailAlertsConfig | null {
+  const vercel = env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined;
+  const siteUrl = originOf(env.SITE_URL ?? vercel);
+  if (env.STORE === "memory") return { siteUrl: siteUrl ?? "http://localhost:3000", smtp: null };
+  if (!siteUrl || !env.SMTP_PASS || !z.email().safeParse(env.SMTP_USER).success) return null;
+  if (!env.CRON_SECRET || env.CRON_SECRET.length < CRON_SECRET_MIN) return null;
+  // Google은 앱 비밀번호를 네 글자씩 띄어서 보여 준다
+  return { siteUrl, smtp: { user: env.SMTP_USER!, pass: env.SMTP_PASS.replace(/\s+/g, "") } };
 }

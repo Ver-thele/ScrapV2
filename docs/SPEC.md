@@ -114,6 +114,7 @@ analysis_log                     -- 분석 횟수 제한
 - 모든 테이블 RLS 켜기, 정책 없음(anon·authenticated 접근 차단). 서버만 service role 키로 접근한다.
 - §4.1(0005_accounts): devices.merged_into uuid(합쳐진 계정 저장함), accounts(user_id → auth.users, device_id unique → devices), 함수 merge_devices(p_from, p_to)(상품·일정·확인한 알림을 한 트랜잭션으로 옮긴다, service_role만 실행).
 - §8.12(0006_events, 2026-12-26 승인): events(id, device_id → devices, name, props jsonb, dedupe_key, occurred_at). 지우거나 옮기지 않는 기록이다(상품 영구 삭제·계정 합치기와 무관). unique(device_id, dedupe_key)로 한 번만 셀 이벤트를 막는다. 마이그레이션이 기존 devices·accounts·products로 지난 기록을 채운다(props.backfill = true).
+- §8.13(0007_email_alerts): accounts.email_alerts_at(켠 시각, null = 꺼짐)·email_alerts_token(메일의 끄기 링크), email_sends(id, device_id, product_id → products, kind, created_at, sent_at, unique(product_id, kind)). 이메일 주소는 두지 않는다.
 - Storage 버킷 thumbnails는 private. 화면은 /api/images/<uuid>.webp로 받고, 라우트가 쿠키의 기기와 경로 앞부분(<device_id>/)을 확인한 뒤 내려준다. 응답 헤더 Cache-Control: private, max-age=31536000, immutable.
 - 도메인 타입의 정본은 src/domain/product.ts의 zod 스키마. DB 행 ↔ 도메인 변환은 repo 안에서만.
 - 카테고리 분류표: 이전 CATEGORY_TREE(상의·하의·아우터·원피스·신발·가방·액세서리) + MVP에서 더한 뷰티[스킨케어·메이크업·헤어/바디·향수]·식품[신선식품·가공식품·음료/간식·건강식품]·디지털/가전[휴대폰/태블릿·컴퓨터·음향·생활가전]·리빙[가구·주방·생활용품·인테리어]·취미/스포츠[운동·캠핑/아웃도어·도서/문구·게임/취미] + 기타(맨 끝). 정본은 src/domain/product.ts. 기존 상품은 다시 분류하지 않는다.
@@ -206,7 +207,7 @@ analysis_log                     -- 분석 횟수 제한
 - CLN-1 대상: 결정 대기 + 할인 중 + 종료까지 24시간 이내(CLEANUP_HOURS = 24). 정렬: 무조건 살 것 먼저, 그다음 임박순.
 - CLN-2 카드 3장 겹침, 100px 넘게 끌면 결정(오른쪽 = 샀어요, 왼쪽 = 포기했어요), 버튼, ←/→ 키, 스탬프, 5초 되돌리기, 진행률, "할인 종료까지 N시간 M분"(30초마다 갱신), 할인율, "상품 페이지 열기", 빈 상태.
 ### 8.8 설정 (/settings)
-- SET-1 (MVP, M10) 계정 카드(§4.1 ACC-7, 맨 위), 아이폰 단축어 카드(§7.3, [설치 안내 보기]·[코드 복사]), (웹) 안드로이드 앱 받기 카드([설치 안내 보기] → §8.10 안드로이드 모달. 크롬 웹앱 설치 안내는 그 모달 안으로 옮겼다, INS-7), (앱 안) 스크린샷 자동 담기, 사용법([사용법 보기] → /guide, [사용법 다시 보기]), 휴지통 바로가기. '내 기기 코드'·'다른 기기에서 이어 쓰기'·'분석 모드' 카드는 없다. 데모 모드는 워드마크 옆 작은 '데모' 표시로 알린다.
+- SET-1 (MVP, M10) 계정 카드(§4.1 ACC-7, 맨 위), (로그인했을 때) 이메일 알림 카드(§8.13 MAIL-1), 아이폰 단축어 카드(§7.3, [설치 안내 보기]·[코드 복사]), (웹) 안드로이드 앱 받기 카드([설치 안내 보기] → §8.10 안드로이드 모달. 크롬 웹앱 설치 안내는 그 모달 안으로 옮겼다, INS-7), (앱 안) 스크린샷 자동 담기, 사용법([사용법 보기] → /guide, [사용법 다시 보기]), 휴지통 바로가기. '내 기기 코드'·'다른 기기에서 이어 쓰기'·'분석 모드' 카드는 없다. 데모 모드는 워드마크 옆 작은 '데모' 표시로 알린다.
 ### 8.9 첫 실행 온보딩 (ONB)
 - ONB-1 처음 열면(localStorage onboarding:v1 없음) 전체 화면 슬라이드를 띄운다. [건너뛰기]·[시작하기]로 닫으면 다시 뜨지 않는다. /share 화면과 시작·로그인 화면(/, /login, /signup, /forgot-password, /reset-password)에는 띄우지 않는다. 웹과 앱은 각자 한 번씩 본다.
 - ONB-2 슬라이드: 한 줄 소개 + AI 분석 → 담는 법(웹: 입력창·스크린샷·아이폰 단축어 / 앱: [공유] → 위시핀·입력창) → 메뉴 4개 → (앱만) 스크린샷 자동 담기 [지금 켜기 → /settings#screenshot-watch]·[나중에] → 시작. 문구는 해요체이고 humanize-korean으로 다듬었다.
@@ -231,7 +232,21 @@ analysis_log                     -- 분석 횟수 제한
 - LOG-7 서버 이벤트(LOG-2~4)는 기록에 실패해도 담기·가입을 막지 않는다. 담기 이벤트는 응답 뒤에 기록한다(담기 속도). 클라이언트 이벤트(LOG-5·6)는 POST /api/events로 보내고 실패를 화면에 알리지 않는다.
 - LOG-8 이벤트 이름·props는 src/domain/event.ts의 zod 스키마만 받는다. props에 상품 링크·이메일·기기 코드를 넣지 않는다.
 - LOG-9 사용자 수는 coalesce(devices.merged_into, events.device_id)로 센다(계정으로 합친 기기는 한 사람). 집계 SQL은 docs/METRICS.md.
-- 알림 지표는 이번 범위에서 뺐다. 이메일 알림을 만들 때 email_sent·email_clicked·email_unsubscribed를 같은 표에 더한다(§13).
+- LOG-10 email_sent {productId, kind: sale_ending | saved_reminder}: 알림 메일을 보낸 뒤(§8.13).
+- LOG-11 email_clicked {productId, kind}: 메일의 [살지 정하기]로 들어왔을 때. 누를 때마다 한 줄이고, 로그인하지 않은 브라우저에서 열어도 알림을 받은 계정으로 센다.
+- LOG-12 email_unsubscribed {from: mail | settings}: 켜져 있던 알림을 껐을 때.
+- 메일 열람은 세지 않는다: 애플 메일이 사용자 대신 미리 열어서 숫자가 부풀려진다. 클릭(LOG-11)으로 본다.
+
+### 8.13 이메일 알림 (MAIL, M15)
+- MAIL-1 설정에 "이메일 알림" 카드와 스위치 [이메일로 받기]를 둔다. 로그인했을 때만 보이고 기본은 꺼짐이다. 켠 시각을 accounts.email_alerts_at에 남긴다. 가입할 때 이메일이 본인 것인지 확인하지 않으므로(§4.1) 직접 켠 사람에게만 보내고, 모든 메일에 끄기 링크를 넣는다.
+- MAIL-2 "할인이 끝나가요"(sale_ending): 할인 중이고 마지막 날(KST)이 내일인 결정 대기 상품. 실행이 빠졌으면 당일에 보낸다. 0시에 끝나는 할인은 전날이 마지막 날이다. 종료일을 모르면 보내지 않는다.
+- MAIL-3 "이 상품은 어때요?"(saved_reminder): 담은 지 3일 된 결정 대기 상품(담은 날과 오늘의 KST 날짜 차이). 실행이 빠지거나 MAIL-4 한도에 걸리면 이틀 안에(5일째까지) 보내고, 그 뒤에는 보내지 않는다. 새 상품을 추천하지 않는다.
+- MAIL-4 메일 한 통에 상품 하나. 한 사람에게 하루 3통까지: 할인 알림(오늘 끝나는 것 먼저) → 저장 알림, 같으면 무조건 살 것 먼저. 두 조건이 겹치면 할인 알림만 보낸다. 샀어요·포기했어요·휴지통 상품은 뺀다. 보낼 상품이 없으면 보내지 않는다.
+- MAIL-5 상품 하나에 같은 알림은 한 번. 할인 알림을 받은 상품에는 저장 알림을 보내지 않는다. 보내기 전에 email_sends에 행을 넣어 예약 실행이 겹쳐도 두 번 보내지 않는다. 확실히 안 나갔을 때만 행을 지워 다음 날 다시 보낸다.
+- MAIL-6 하루 한 번(vercel.json 예약 실행, UTC 0시 = 한국 시간 9시대) GET /api/cron/email이 보낼 상품을 찾아 보낸다. CRON_SECRET이 맞아야 돈다. SMTP_USER·SMTP_PASS·CRON_SECRET·우리 주소 중 하나라도 없거나 틀리면 설정 카드도 발송도 쉬고, 나머지 기능은 그대로 된다. 한 번에 400통·4분까지. 설정은 docs/EMAIL.md.
+- MAIL-7 메일의 [살지 정하기]는 /mail#s=<발송 번호>로 온다. 클릭을 기록하고, 이 브라우저가 그 저장함이면 /saved/all#p-<id>로, 아니면 로그인 안내를 보여 준다. 화면의 스크립트가 기록하므로 메일 검사 프로그램이 링크만 미리 여는 것은 세지 않는다.
+- MAIL-8 메일의 끄기 링크 /mail/off#t=<토큰>에서 [알림 끄기]를 누르면 로그인 없이 꺼진다. 메일 앱의 [수신 거부] 버튼(List-Unsubscribe, RFC 8058)도 된다. 여는 것만으로는 꺼지지 않는다.
+- MAIL-9 제목에 상품 이름을 넣는다. 본문은 사진(https만)·브랜드·이름·마지막으로 확인한 가격·[살지 정하기]·보낸 곳·끄기 링크. 가격과 기간은 쇼핑몰에서 확인하라고 적는다.
 
 ## 9. API (모두 기기 범위. 다른 기기의 id는 404. 오류는 {error: 사용자에게 보여 줄 한국어 문장})
 - GET /api/me → {code, mode: 'real' | 'mock'}
@@ -252,6 +267,7 @@ analysis_log                     -- 분석 횟수 제한
 - POST /api/auth/signup {email, password} → {ok, merged} + sid 교체 · POST /api/auth/login {email, password} → {ok, merged} + sid 교체 · POST /api/auth/logout → {ok} + 새 sid · POST /api/auth/forgot {email} → {ok} · POST /api/auth/reset {tokenHash, password} → {ok, merged} + sid 교체 (§4.1)
 - POST /share (안드로이드, §7.2)
 - POST /api/events {name: shop_opened | card_action, props} → 204 (§8.12 LOG-5·6). 모르는 이름·props는 400.
+- POST /api/email/alerts {enabled} → {enabled} · POST /api/email/click {id} → {href: 경로 | null} · POST /api/email/off {token}(또는 ?t=<토큰>) → {ok} · GET /api/cron/email(Authorization: Bearer CRON_SECRET) → {recipients, sent, failed, stoppedEarly} (§8.13)
 ### 8.11 사용법 (/guide, GUIDE) (M11)
 - GUIDE-1 데스크톱 사이드바 맨 아래에 '사용법' 메뉴(? 아이콘)를 둔다. 640px 이하에서는 탭바를 4칸 그대로 두고, 화면 오른쪽 위에 ? 버튼(aria-label '사용법', 44px)을 띄운다. 시작·로그인 화면에는 보이지 않는다.
 - GUIDE-2 번호 붙은 단계: 상품 담기(웹: 링크·스크린샷·아이폰 단축어 / 앱: [공유]·입력창·자동 담기) → 저장함에서 모아 보기 → 쇼핑몰에서 다시 보기(CARD-1) → 무조건 살 것 → 샀는지 정하기 → 뭐 사지? → 정리 → 삭제와 휴지통. 해당 화면으로 가는 링크를 단다. 문구는 src/lib/guide.ts.
@@ -308,10 +324,11 @@ analysis_log                     -- 분석 횟수 제한
 - M12 링크 넣기·바꾸기(CARD-7, PATCH {url}) + 사용법 문구 다듬기
 - M13 사용 지표(§8.12 LOG-1~9): 0006_events, POST /api/events, Vercel Web Analytics, docs/METRICS.md
 - M14 서비스명 위시핀(Wishpin) + 아이콘·로고(§10.1 BRAND-1~3)
+- M15 이메일 알림(§8.13 MAIL-1~9, §8.12 LOG-10~12): 0007_email_alerts, 하루 한 번 예약 실행(vercel.json), Gmail SMTP(nodemailer), docs/EMAIL.md
 - 스키마를 S0에서 다 만들어 두므로 S1 뒤의 S2·S3·S4는 브랜치를 나눠 동시에 해도 된다(셸·배지 파일만 조심).
 
 ## 13. 하지 않는 것
-소셜 로그인, 이메일·푸시 알림(서버 푸시. 안드로이드 앱이 기기에서 띄우는 로컬 알림은 §14), 서버 스케줄러(크론), 텔레그램·카카오, 가격 자동 주기 갱신, 인터뷰 체크리스트 문서(별도 작업), 다국어, 기기 코드로 이어 쓰기(MVP에서 뺐다. 여러 기기는 §4.1 계정으로 쓴다).
+소셜 로그인, 푸시 알림(서버 푸시. 안드로이드 앱이 기기에서 띄우는 로컬 알림은 §14), 이메일 알림(§8.13) 말고 다른 예약 실행(크론), 텔레그램·카카오, 가격 자동 주기 갱신, 인터뷰 체크리스트 문서(별도 작업), 다국어, 기기 코드로 이어 쓰기(MVP에서 뺐다. 여러 기기는 §4.1 계정으로 쓴다).
 
 ## 14. 안드로이드 앱 (웹앱의 확장판)
 - 구조: 하이브리드. 앱(android/, Kotlin)은 웹앱 화면을 WebView로 그대로 띄운다. 디자인 언어의 정본은 웹이고, UI를 바꾸려면 웹만 고친다. 네이티브는 웹으로 못 하는 기능(공유 받기, 기기에서 페이지 읽기, 스크린샷 감지, 권한)만 맡고 JS 브리지로 웹에 연다.
